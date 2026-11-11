@@ -1,0 +1,17 @@
+# DEMO mission for the simulator (synthetic coordinates near Pisa: NOT a real road survey).
+# Format: the same as jo_navigation/missions, plus the optional 'exit' and 'description' keys.
+description: "Demo: tratto di 180 m con uscita al parcheggio"
+
+points:
+  start:   {lat: 43.685130, lon: 10.486940}
+  p1:      {lat: 43.685400, lon: 10.487350}
+  p2:      {lat: 43.685700, lon: 10.487800}
+  p3:      {lat: 43.686000, lon: 10.488200}
+  fine:    {lat: 43.686300, lon: 10.488500}
+  parking: {lat: 43.686330, lon: 10.488700}
+
+# Work corridor, in driving order
+mission: [start, p1, p2, p3, fine]
+
+# Optional: path from the end of the corridor to the parking area
+exit: [parking]

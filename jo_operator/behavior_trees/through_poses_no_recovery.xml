@@ -1,0 +1,20 @@
+<!--
+  jo_operator: NavigateThroughPoses WITHOUT recovery behaviours.
+  On a public road, Nav2's default recoveries (Spin, BackUp) are dangerous: BackUp moves the
+  robot toward oncoming traffic. Here any failure aborts the goal, and jo_operator then
+  enters SAFE_STOP and waits for a human decision.
+  The plugin ids must match the jo_navigation config: planner "GridBased", controller "FollowPath".
+-->
+<root BTCPP_format="4" main_tree_to_execute="JoOperatorThroughPoses">
+  <BehaviorTree ID="JoOperatorThroughPoses">
+    <PipelineSequence name="NavigateWithReplanning">
+      <RateController hz="0.5">
+        <ReactiveSequence>
+          <RemovePassedGoals input_goals="{goals}" output_goals="{goals}" radius="1.0"/>
+          <ComputePathThroughPoses goals="{goals}" path="{path}" planner_id="GridBased"/>
+        </ReactiveSequence>
+      </RateController>
+      <FollowPath path="{path}" controller_id="FollowPath"/>
+    </PipelineSequence>
+  </BehaviorTree>
+</root>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#111418">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>JO Robot di coda</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div id="state" class="pill">Connessione…</div>
+  <div class="indicators">
+    <span id="ind-link" class="ind bad" title="Collegamento">LINK</span>
+    <span id="ind-gps" class="ind" title="GPS">GPS</span>
+    <span id="ind-bat" class="ind" title="Batteria">BAT</span>
+  </div>
+</header>
+
+<div id="control-bar" class="control-bar hidden">
+  <span id="control-msg">Solo visualizzazione</span>
+  <button id="btn-take" class="btn small">Prendi controllo</button>
+</div>
+
+<div id="alarm" class="alarm hidden"></div>
+
+<main>
+  <section id="panel" class="panel"></section>
+
+  <section id="progress-box" class="card hidden">
+    <div class="progress-label"><span id="prog-text"></span><span id="prog-remaining"></span></div>
+    <div class="progress"><div id="prog-bar"></div><div id="prog-target"></div></div>
+  </section>
+
+  <section class="card map-card">
+    <div id="map"></div>
+    <div id="map-fallback" class="hidden">Mappa non disponibile (nessuna connessione internet)</div>
+  </section>
+
+  <details id="camera-box" class="card hidden">
+    <summary>Telecamera posteriore</summary>
+    <img id="camera" alt="telecamera posteriore">
+  </details>
+
+  <details class="card">
+    <summary>Registro eventi</summary>
+    <ul id="events"></ul>
+  </details>
+
+  <details id="sim-box" class="card hidden">
+    <summary>Simulatore: guasti</summary>
+    <div class="sim-faults">
+      <label><input type="checkbox" data-fault="gps"> Perdita GPS</label>
+      <label><input type="checkbox" data-fault="battery"> Batteria scarica</label>
+      <label><input type="checkbox" data-fault="obstacle"> Ostacolo</label>
+      <label><input type="checkbox" data-fault="base"> Base non risponde</label>
+    </div>
+  </details>
+</main>
+
+<footer>
+  <button id="btn-stop" class="btn stop">STOP</button>
+</footer>
+
+<div id="offline" class="offline hidden">
+  <div>
+    <h2>Connessione con il robot persa</h2>
+    <p>Il robot si ferma automaticamente.<br>Riconnessione in corso…</p>
+    <p class="hint">Se il robot non si ferma usa il <b>pulsante di emergenza fisico</b> o il radiocomando.</p>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

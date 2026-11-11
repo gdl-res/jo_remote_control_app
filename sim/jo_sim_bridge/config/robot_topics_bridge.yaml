@@ -1,0 +1,64 @@
+# Gazebo <-> ROS bridge for jo_sim_bridge. It replaces jo_sim/config/gz_bridge.yaml and publishes the
+# simulated sensors under the SAME ROS names as the real robot (jo-zotac + RealSense + Xsens + Bunker),
+# so jo_navigation and jo_operator run with their robot configuration unchanged.
+
+- ros_topic_name: "/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+
+# Velodyne VLP-16 (RGL plugin) -> same name as the velodyne driver on the robot
+- ros_topic_name: "/velodyne_points"
+  gz_topic_name: "/velodyne_points"
+  ros_type_name: "sensor_msgs/msg/PointCloud2"
+  gz_type_name: "gz.msgs.PointCloudPacked"
+  direction: GZ_TO_ROS
+
+# Xsens IMU -> /imu/data
+- ros_topic_name: "/imu/data"
+  gz_topic_name: "imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  direction: GZ_TO_ROS
+
+# Velocity command: Nav2 velocity_smoother and jo_operator publish /cmd_vel (bunker_base on the robot)
+- ros_topic_name: "/cmd_vel"
+  gz_topic_name: "/model/jo/cmd_vel"
+  ros_type_name: "geometry_msgs/msg/Twist"
+  gz_type_name: "gz.msgs.Twist"
+  direction: ROS_TO_GZ
+
+# Back RealSense D455 (realsense2_camera, namespace back_camera)
+- ros_topic_name: "/back_camera/camera/color/image_raw"
+  gz_topic_name: "back_camera/image"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/back_camera/camera/color/camera_info"
+  gz_topic_name: "back_camera/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/back_camera/camera/depth/color/points"
+  gz_topic_name: "back_camera/points"
+  ros_type_name: "sensor_msgs/msg/PointCloud2"
+  gz_type_name: "gz.msgs.PointCloudPacked"
+  direction: GZ_TO_ROS
+
+# Front RealSense D455 (only the point cloud: used by the Nav2 voxel layer)
+- ros_topic_name: "/front_camera/camera/depth/color/points"
+  gz_topic_name: "front_camera/points"
+  ros_type_name: "sensor_msgs/msg/PointCloud2"
+  gz_type_name: "gz.msgs.PointCloudPacked"
+  direction: GZ_TO_ROS
+
+# Simulation-only: ground truth from the OdometryPublisher injected by sim_world.launch.py.
+# Read by jo_sim_robot to synthesise /gnss, /bunker_status and (optionally) /glim_ros/odom.
+- ros_topic_name: "/jo_sim/ground_truth"
+  gz_topic_name: "/model/jo/ground_truth"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "gz.msgs.Odometry"
+  direction: GZ_TO_ROS

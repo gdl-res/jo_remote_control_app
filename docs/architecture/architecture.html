@@ -1,0 +1,1153 @@
+<title>JO Operator Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: engineering design doc. Sticky section index on the left, reading column on the right,
+   diagrams break out to the full content width. Road-works orange marks what this project adds. */
+:root {
+  --bg: #F4F4F1;
+  --surface: #FFFFFF;
+  --fg: #1E2A30;
+  --muted: #5A656B;
+  --line: #D8DCD6;
+  --accent: #E06A00;
+  --accent-ink: #A94F00;
+  --stop: #C8321F;
+  --ok: #2B7A4B;
+  --warn: #9A6A00;
+  --code-bg: #ECEDE8;
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111518; --surface: #182024; --fg: #E3E8EA; --muted: #98A4AA; --line: #2B353A;
+    --accent: #FF8A2A; --accent-ink: #FF9D4D; --stop: #FF6B5C; --ok: #5DC98C; --warn: #E2B43C; --code-bg: #20292E;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111518; --surface: #182024; --fg: #E3E8EA; --muted: #98A4AA; --line: #2B353A;
+  --accent: #FF8A2A; --accent-ink: #FF9D4D; --stop: #FF6B5C; --ok: #5DC98C; --warn: #E2B43C; --code-bg: #20292E;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15.5px; line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- header ---------- */
+.masthead { border-bottom: 1px solid var(--line); background: var(--surface); }
+.masthead-inner {
+  max-width: 1240px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 36px 28px;
+  display: grid; gap: 14px;
+}
+.eyebrow {
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+h1 {
+  font-family: var(--font-display); font-weight: 700; font-size: clamp(34px, 5vw, 52px);
+  line-height: 1.02; margin: 0; letter-spacing: 0.005em; text-wrap: balance;
+}
+h1 .mark { color: var(--accent); }
+.lead { max-width: 68ch; margin: 0; color: var(--muted); font-size: 16.5px; }
+.status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--font-mono); font-size: 12px; line-height: 1;
+  padding: 7px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg);
+}
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.chip.ok { color: var(--ok); }
+.chip.todo { color: var(--warn); }
+.chip span { color: var(--fg); }
+.stripe {
+  height: 8px;
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 14px, var(--surface) 14px 28px);
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---------- layout ---------- */
+.wrap {
+  max-width: 1240px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 80px;
+  display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px;
+}
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 20px); align-self: start; }
+.toc h2 {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); margin: 0 0 10px;
+}
+.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.toc a {
+  display: grid; grid-template-columns: 26px 1fr; gap: 4px; padding: 5px 8px; border-radius: 5px;
+  color: var(--fg); text-decoration: none; font-size: 13.5px; line-height: 1.35;
+}
+.toc a:hover { background: var(--code-bg); }
+.toc a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.toc-num { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+main { min-width: 0; }
+main > * { max-width: 780px; }
+main > figure, main > .table-scroll { max-width: 100%; }
+
+/* ---------- type ---------- */
+h2 {
+  font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 1.1;
+  margin: 56px 0 14px; padding-top: 18px; border-top: 1px solid var(--line);
+  display: flex; align-items: baseline; gap: 12px; text-wrap: balance;
+  scroll-margin-top: 16px;
+}
+main > h2:first-child { margin-top: 0; }
+.sec-num { font-family: var(--font-mono); font-size: 14px; font-weight: 500; color: var(--accent-ink); }
+h3 {
+  font-family: var(--font-display); font-weight: 600; font-size: 21px; margin: 30px 0 8px; scroll-margin-top: 16px;
+}
+p, ul, ol { margin: 0 0 14px; }
+main ul, main ol { padding-left: 22px; }
+li { margin: 3px 0; }
+strong { font-weight: 600; }
+a { color: var(--accent-ink); }
+code {
+  font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg);
+  padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;
+}
+pre {
+  background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 14px 16px; overflow-x: auto; font-size: 13px; line-height: 1.5;
+}
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+em { color: var(--muted); }
+hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+
+/* ---------- tables ---------- */
+.table-scroll { overflow-x: auto; margin: 6px 0 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.45; }
+th {
+  text-align: left; font-family: var(--font-mono); font-weight: 500; font-size: 11.5px; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--muted); background: var(--bg); padding: 9px 12px; border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; min-width: 110px; }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+
+/* ---------- diagrams ---------- */
+figure.diagram {
+  margin: 18px 0 26px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 18px 18px 12px; color: var(--fg);
+}
+.diagram-scroll { overflow-x: auto; }
+.diagram-scroll svg { display: block; width: 100%; min-width: 760px; height: auto; }
+figcaption { font-size: 13.5px; color: var(--muted); margin-top: 10px; max-width: 80ch; }
+figcaption em { color: inherit; font-style: normal; }
+
+footer { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .toc { position: static; border: 1px solid var(--line); border-radius: 8px; padding: 14px; background: var(--surface); }
+  .toc ol { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  h2 { font-size: 26px; }
+}
+</style>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div class="eyebrow">Design document · v2026-11-11 · jo_remote_control_app</div>
+    <h1>JO Operator <span class="mark">Architecture</span></h1>
+    <p class="lead">How the operator app for the JO tail signalling robot is built: a web app served by the robot, a
+      state machine that fails to a stop, the reused ROS 2 navigation stack, and a Gazebo simulation that speaks the
+      robot's own topics.</p>
+    <div class="status" aria-label="Verification status">
+      <span class="chip ok"><span>29 unit tests pass</span></span>
+      <span class="chip ok"><span>In-process simulator: end-to-end pass</span></span>
+      <span class="chip todo"><span>Gazebo: not launched yet</span></span>
+      <span class="chip todo"><span>On the robot: not run yet</span></span>
+    </div>
+  </div>
+</header>
+<div class="stripe" aria-hidden="true"></div>
+
+<div class="wrap">
+  <nav class="toc" aria-label="Sections">
+    <h2>Sections</h2>
+    <ol>
+<li><a href="#purpose-and-scope"><span class="toc-num">1</span>Purpose and scope</a></li>
+<li><a href="#constraints-that-shaped-the-design"><span class="toc-num">2</span>Constraints that shaped the design</a></li>
+<li><a href="#key-decisions"><span class="toc-num">3</span>Key decisions</a></li>
+<li><a href="#system-overview"><span class="toc-num">4</span>System overview</a></li>
+<li><a href="#components"><span class="toc-num">5</span>Components</a></li>
+<li><a href="#ros-interfaces"><span class="toc-num">6</span>ROS interfaces</a></li>
+<li><a href="#mission-model-and-corridor-geometry"><span class="toc-num">7</span>Mission model and corridor geometry</a></li>
+<li><a href="#state-machine"><span class="toc-num">8</span>State machine</a></li>
+<li><a href="#control-ownership"><span class="toc-num">9</span>Control ownership</a></li>
+<li><a href="#runtime-one-advance"><span class="toc-num">10</span>Runtime: one advance</a></li>
+<li><a href="#safety-design"><span class="toc-num">11</span>Safety design</a></li>
+<li><a href="#http-websocket-api"><span class="toc-num">12</span>HTTP / WebSocket API</a></li>
+<li><a href="#configuration-config-operator-yaml"><span class="toc-num">13</span>Configuration</a></li>
+<li><a href="#simulation"><span class="toc-num">14</span>Simulation</a></li>
+<li><a href="#verification-status"><span class="toc-num">15</span>Verification status</a></li>
+<li><a href="#risks-and-open-questions"><span class="toc-num">16</span>Risks and open questions</a></li>
+<li><a href="#roadmap-to-a-closed-road-test-1-5-2-weeks"><span class="toc-num">17</span>Roadmap to a closed-road test (≈ 1.5–2 weeks)</a></li>
+    </ol>
+  </nav>
+  <main>
+<h2 id="purpose-and-scope"><span class="sec-num">1</span><span>Purpose and scope</span></h2>
+<p>The JO robot (AgileX Bunker Pro, tracked) is the <strong>tail signalling vehicle</strong> of a mobile road-mowing worksite. It carries
+the warning signs, follows a pre-surveyed GPS corridor behind the crew and stops safely on any anomaly
+(mission proposal: <code>mission_proposal_4isam_20260714v1 (1).pdf</code>).</p>
+<p>This project adds the piece that was missing for that use: an <strong>operator app</strong> that someone with no robotics training can use
+from a phone or tablet. The operator gets a few large buttons (<em>checks → authorize → AVANZA 5/10/20 m → end</em>) and a
+<strong>STOP</strong> button that is always visible.</p>
+<p>Out of scope for the MVP: traffic-from-behind and person detection, monitoring of lights and sign, authentication, open-road
+operation (needs authorization).</p>
+<h2 id="constraints-that-shaped-the-design"><span class="sec-num">2</span><span>Constraints that shaped the design</span></h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Constraint</th>
+  <th>Consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Operators are untrained; engineers are on site</td>
+  <td>Few states, few buttons, Italian UI, every refusal explained in words</td>
+</tr>
+<tr>
+  <td>The robot works next to live traffic</td>
+  <td>No autonomous recovery manoeuvres; every failure ends in a stop that a human resolves</td>
+</tr>
+<tr>
+  <td>Tablets drop Wi-Fi, sleep, run out of battery</td>
+  <td>All logic runs on the robot; losing the tablet stops the robot</td>
+</tr>
+<tr>
+  <td>Robot software exists (jo-zotac, jo_navigation) and is maintained by someone else</td>
+  <td>Reuse it as is: same mission YAML, <code>/fromLL</code>, standard Nav2 actions; integration through a patch and a mount</td>
+</tr>
+<tr>
+  <td>MVP, short timeline</td>
+  <td>Web app (no APK), one Python process, no database</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="key-decisions"><span class="sec-num">3</span><span>Key decisions</span></h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Topic</th>
+  <th>Decision</th>
+  <th>Alternative rejected</th>
+  <th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Client</td>
+  <td><strong>Web app (PWA) served by the robot</strong></td>
+  <td>Native Android</td>
+  <td>No build/sign/distribute; works on any device; update = restart the container</td>
+</tr>
+<tr>
+  <td>Where logic runs</td>
+  <td><strong>On the robot</strong> (FastAPI + rclpy in one process)</td>
+  <td>rosbridge + logic in the browser</td>
+  <td>Fail-safe on tablet loss; operators cannot publish raw ROS topics</td>
+</tr>
+<tr>
+  <td>Following the crew</td>
+  <td><strong>Manual &quot;AVANZA N m&quot;</strong> along the corridor polyline</td>
+  <td>Perception-based following</td>
+  <td>No perception needed; predictable for the crew</td>
+</tr>
+<tr>
+  <td>Nav2 recoveries</td>
+  <td><strong>Disabled</strong>: custom BTs sent with every goal</td>
+  <td>Default BTs</td>
+  <td>Spin/BackUp would move the robot toward traffic</td>
+</tr>
+<tr>
+  <td>Network</td>
+  <td><strong>4G/5G router on the robot</strong></td>
+  <td>Phone hotspot</td>
+  <td>Same Wi-Fi for all tablets; internet for NTRIP and map tiles</td>
+</tr>
+<tr>
+  <td>Lights / sign</td>
+  <td>Manual pre-check item</td>
+  <td>Software control</td>
+  <td>Hardware is independent</td>
+</tr>
+<tr>
+  <td>Simulation</td>
+  <td>In-process simulator + Gazebo (jo_sim) adapted to robot topics</td>
+  <td>Gazebo only</td>
+  <td>The in-process one runs anywhere in seconds (UI, training); Gazebo tests the real ROS stack</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="system-overview"><span class="sec-num">4</span><span>System overview</span></h2>
+<figure class="diagram" id="fig-01-deployment"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" role="img" aria-label="Tablets talk only to jo_operator on the robot through the 4G router; the E-STOP and RC act on the Bunker directly, outside the software." font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="01-deployment-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="01-deployment-normal-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker><marker id="01-deployment-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E06A00"/></marker><marker id="01-deployment-acc-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#E06A00"/></marker><marker id="01-deployment-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D4372A"/></marker><marker id="01-deployment-stop-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#D4372A"/></marker></defs>
+<rect x="20" y="40" width="200" height="100" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="120.0" y="73.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Operator tablet</text>
+<text x="120.0" y="88.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">browser (PWA, Italian UI)</text>
+<text x="120.0" y="102.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">holds control of the mission</text>
+<text x="120.0" y="116.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">heartbeat every 0.5 s</text>
+<rect x="20" y="180" width="200" height="70" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="120.0" y="205.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Other devices</text>
+<text x="120.0" y="220.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">watch the status</text>
+<text x="120.0" y="234.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">STOP only</text>
+<rect x="290" y="90" width="160" height="80" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="370.0" y="120.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">4G/5G router</text>
+<text x="370.0" y="135.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">Wi-Fi (WPA2)</text>
+<text x="370.0" y="149.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">fixed lease for the Zotac</text>
+<rect x="290" y="260" width="160" height="70" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="370.0" y="285.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Internet</text>
+<text x="370.0" y="300.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">NTRIP caster</text>
+<text x="370.0" y="314.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">OSM tiles · Leaflet CDN</text>
+<rect x="520" y="20" width="460" height="280" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="6 5"/>
+<text x="532" y="38" font-size="11" text-anchor="start" font-weight="bold" fill="currentColor">Robot · Zotac PC · Docker &quot;jo-zotac&quot; · ROS 2 Jazzy · CycloneDDS</text>
+<rect x="545" y="50" width="410" height="70" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="750.0" y="75.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#E06A00">jo_operator  (port 8080)</text>
+<text x="750.0" y="90.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">FastAPI + rclpy in one process</text>
+<text x="750.0" y="104.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">state machine · watchdog · anomaly checks</text>
+<rect x="545" y="160" width="200" height="80" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="645.0" y="190.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">jo_navigation</text>
+<text x="645.0" y="205.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">EKF odom + EKF map</text>
+<text x="645.0" y="219.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">navsat_transform · Nav2</text>
+<rect x="760" y="160" width="195" height="80" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="857.5" y="183.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Drivers</text>
+<text x="857.5" y="198.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">Xsens + NTRIP · Velodyne</text>
+<text x="857.5" y="212.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">RealSense ×2 · GLIM</text>
+<text x="857.5" y="226.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">bunker_base</text>
+<rect x="545" y="350" width="200" height="70" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="645.0" y="382.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Bunker Pro base</text>
+<text x="645.0" y="397.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">tracks · battery · CAN</text>
+<rect x="760" y="350" width="195" height="70" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="857.5" y="375.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Sensors</text>
+<text x="857.5" y="390.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">MTi IMU/GNSS · VLP-16</text>
+<text x="857.5" y="404.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">2× D455 cameras</text>
+<rect x="290" y="350" width="160" height="70" rx="6" fill="#D4372A" fill-opacity="0.13" stroke="#D4372A" stroke-opacity="1" stroke-width="1.4"/>
+<text x="370.0" y="382.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#D4372A">E-STOP + RC remote</text>
+<text x="370.0" y="397.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">primary safety devices</text>
+<polyline points="220,115 290,115" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)" marker-start="url(#01-deployment-normal-s)"/>
+<text x="255" y="108" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">HTTP · WS</text>
+<polyline points="220,215 255,215 255,155 290,155" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)" marker-start="url(#01-deployment-normal-s)"/>
+<text x="255" y="238" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">STOP</text>
+<polyline points="450,105 545,105" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#01-deployment-acc)" marker-start="url(#01-deployment-acc-s)"/>
+<text x="497" y="98" font-size="11" text-anchor="middle" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">:8080</text>
+<polyline points="370,170 370,260" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)" marker-start="url(#01-deployment-normal-s)"/>
+<text x="378" y="219" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">NTRIP · tiles</text>
+<polyline points="645,120 645,160" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)" marker-start="url(#01-deployment-normal-s)"/>
+<text x="653" y="144" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">actions · /fromLL</text>
+<polyline points="760,200 745,200" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)"/>
+<text x="752" y="190" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">topics</text>
+<polyline points="645,240 645,350" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)"/>
+<text x="653" y="330" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/cmd_vel → bunker_base → CAN</text>
+<polyline points="857,350 857,240" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)"/>
+<text x="865" y="330" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">USB · Ethernet</text>
+<polyline points="450,385 545,385" fill="none" stroke="#D4372A" stroke-width="1.4" marker-end="url(#01-deployment-stop)"/>
+<text x="497" y="378" font-size="11" text-anchor="middle" font-weight="normal" fill="#D4372A" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">direct</text>
+</svg>
+</div><figcaption>Tablets talk only to <code>jo_operator</code> on the robot, through the 4G router. The E-STOP and the RC act on the Bunker directly,
+outside the software. The software STOP is <strong>not</strong> an emergency stop.</figcaption></figure>
+<ul>
+<li><strong>Tablet / phone</strong>: static page (<code>index.html</code>, <code>app.js</code>, Leaflet map), sends commands and a heartbeat, renders the status.
+One device <strong>has control</strong>; any device can press STOP.</li>
+<li><strong>Router</strong>: Wi-Fi (WPA2) for the tablets, fixed DHCP lease for the Zotac, internet for NTRIP corrections and OSM tiles.</li>
+<li><strong>Zotac PC, Docker <code>jo-zotac</code></strong> (ROS 2 Jazzy, CycloneDDS, host network): drivers, GLIM, jo_navigation (localization + Nav2)
+and <strong>jo_operator</strong> (this project).</li>
+<li><strong>Bunker Pro</strong>: tracks and battery over CAN. The physical E-STOP and the RC remote stay the primary safety devices.</li>
+</ul>
+<h2 id="components"><span class="sec-num">5</span><span>Components</span></h2>
+<h3 id="jo-operator-ros-2-ament-python-package">5.1 jo_operator (ROS 2 <code>ament_python</code> package)</h3>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Module</th>
+  <th>Role</th>
+  <th>ROS?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>server.py</code></td>
+  <td>FastAPI: static UI, <code>POST /api/command</code>, <code>GET /api/missions</code>, <code>GET /api/camera.jpg</code>, <code>WS /ws</code></td>
+  <td>no</td>
+</tr>
+<tr>
+  <td><code>controller.py</code></td>
+  <td><strong>State machine</strong>, control ownership, heartbeat watchdog, anomaly checks, progress <code>s</code> and cross-track</td>
+  <td>no (pure Python, unit-tested, injectable clock)</td>
+</tr>
+<tr>
+  <td><code>mission.py</code></td>
+  <td>Mission YAML loading, corridor polyline: <code>project</code>, <code>slice</code>, <code>pose_at</code></td>
+  <td>no</td>
+</tr>
+<tr>
+  <td><code>ros_backend.py</code></td>
+  <td>rclpy node: subscriptions, <code>/fromLL</code>, Nav2 action clients, <code>/speed_limit</code>, zero <code>/cmd_vel</code>; implements the controller's <em>Actions</em> interface</td>
+  <td>yes</td>
+</tr>
+<tr>
+  <td><code>sim_backend.py</code></td>
+  <td>Simulated robot implementing the same interface, with fault injection</td>
+  <td>no</td>
+</tr>
+<tr>
+  <td><code>main.py</code></td>
+  <td>Entry point: ROS mode (default) or <code>--sim</code></td>
+  <td>—</td>
+</tr>
+<tr>
+  <td><code>static/</code></td>
+  <td>UI (Italian), PWA manifest</td>
+  <td>—</td>
+</tr>
+<tr>
+  <td><code>behavior_trees/</code></td>
+  <td><code>through_poses_no_recovery.xml</code>, <code>to_pose_no_recovery.xml</code> (plan + follow only)</td>
+  <td>—</td>
+</tr>
+<tr>
+  <td><code>config/operator.yaml</code></td>
+  <td>All parameters</td>
+  <td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>The controller does not import ROS. It calls an <strong>Actions</strong> interface (<code>navigate_to</code>, <code>navigate_through</code>, <code>cancel_navigation</code>,
+<code>stop_robot</code>) and receives <code>update_pose</code>, <code>update_gnss</code>, <code>update_bunker</code>, <code>set_nav_ready</code> and <code>on_nav_result(token)</code>. That is
+what lets the same controller run against ROS, the in-process simulator and the unit tests.</p>
+<p>Threading: uvicorn serves HTTP/WS; rclpy spins in a <code>MultiThreadedExecutor</code> on a background thread; a 10 Hz ROS timer
+calls <code>controller.tick()</code>. One lock in the controller serializes commands, sensor updates and ticks.</p>
+<h3 id="robot-software-reused-unchanged">5.2 Robot software reused unchanged</h3>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Repo</th>
+  <th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><a href="https://github.com/mlisi1/jo-zotac">jo-zotac</a></td>
+  <td>Docker image, <code>jo_bringup.launch.py</code> (drivers, cameras, GNSS, Bunker, localization, navigation)</td>
+</tr>
+<tr>
+  <td><a href="https://github.com/mlisi1/jo_navigation">jo_navigation</a> @ <code>7781883</code></td>
+  <td><code>localization_gps.launch.py</code> (EKF odom + EKF map + navsat_transform + GLIM + visual odometry), <code>navigation_gps.launch.py</code> + <code>nav2_local_gps_voxel.yaml</code>, mission YAMLs</td>
+</tr>
+<tr>
+  <td><a href="https://github.com/agilexrobotics/bunker_ros2">bunker_ros2</a> (jazzy)</td>
+  <td><code>bunker_base</code>, <code>bunker_msgs/BunkerStatus</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="integration-integration-jo-zotac-patch">5.3 Integration (<code>integration/jo-zotac.patch</code>)</h3>
+<ul>
+<li><code>compose.yaml</code>: mounts <code>./jo_operator</code> into the workspace.</li>
+<li><code>Dockerfile</code>: one late apt layer (<code>python3-fastapi python3-uvicorn python3-websockets</code>), so the heavy cached layers stay.</li>
+<li><code>entrypoint.sh</code>: also builds <code>jo_operator</code>, then touches <code>/tmp/jo_build_done</code>.</li>
+<li><code>jo_bringup.launch.py</code>: <code>operator:=true</code> argument.</li>
+<li><code>mission_mode</code> script + alias: waits for the build, launches cameras + GNSS + localization_gps + navigation_gps + Bunker + operator.</li>
+<li><code>host/jo-mission.service</code>: optional systemd start at boot.</li>
+<li>Optional <code>jo_navigation-speed-cap.patch</code>: velocity smoother cap 2.0 → 0.8 m/s.</li>
+</ul>
+<h2 id="ros-interfaces"><span class="sec-num">6</span><span>ROS interfaces</span></h2>
+<figure class="diagram" id="fig-02-ros-graph"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" role="img" aria-label="ROS data flow on the robot: drivers feed GLIM and two EKFs; navsat_transform turns GNSS into map coordinates; jo_operator reads the global odometry, GNSS, Bunker status and camera, and drives Nav2." font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="02-ros-graph-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="02-ros-graph-normal-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker><marker id="02-ros-graph-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E06A00"/></marker><marker id="02-ros-graph-acc-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#E06A00"/></marker><marker id="02-ros-graph-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D4372A"/></marker><marker id="02-ros-graph-stop-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#D4372A"/></marker></defs>
+<rect x="50" y="30" width="170" height="50" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="135.0" y="52.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Xsens MTi</text>
+<text x="135.0" y="67.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">/imu/data</text>
+<rect x="50" y="100" width="170" height="50" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="135.0" y="122.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Xsens GNSS + NTRIP</text>
+<text x="135.0" y="137.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">/gnss</text>
+<rect x="50" y="170" width="170" height="50" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="135.0" y="192.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Velodyne VLP-16</text>
+<text x="135.0" y="207.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">/velodyne_points</text>
+<rect x="50" y="240" width="170" height="50" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="135.0" y="262.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">RealSense D455 ×2</text>
+<text x="135.0" y="277.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">color · depth points</text>
+<rect x="280" y="30" width="180" height="50" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="370.0" y="52.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">EKF odom</text>
+<text x="370.0" y="67.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">/odometry/local · odom→base</text>
+<rect x="280" y="150" width="180" height="50" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="370.0" y="172.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">GLIM</text>
+<text x="370.0" y="187.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">lidar + IMU odometry</text>
+<rect x="510" y="30" width="190" height="50" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="605.0" y="52.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">EKF map</text>
+<text x="605.0" y="67.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">/odometry/global · map→odom</text>
+<rect x="510" y="110" width="150" height="40" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="585.0" y="134.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">navsat_transform</text>
+<rect x="750" y="30" width="220" height="110" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="860.0" y="61.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Nav2 (GPS config)</text>
+<text x="860.0" y="76.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">planner + Graceful controller</text>
+<text x="860.0" y="90.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">costmaps: lidar + depth</text>
+<text x="860.0" y="104.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">BT sent by jo_operator</text>
+<text x="860.0" y="118.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">(no Spin/BackUp)</text>
+<rect x="840" y="220" width="130" height="60" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="905.0" y="247.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">bunker_base</text>
+<text x="905.0" y="262.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">CAN to the tracks</text>
+<rect x="10" y="380" width="960" height="70" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="490.0" y="413.0" font-size="14" text-anchor="middle" font-weight="bold" fill="#E06A00">jo_operator</text>
+<text x="490.0" y="428.0" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">mission corridor (YAML → map poses) · state machine · watchdog · web UI on :8080</text>
+<polyline points="220,55 280,55" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#02-ros-graph-normal)"/>
+<text x="250" y="48" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/imu/data</text>
+<polyline points="220,185 280,185" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#02-ros-graph-normal)"/>
+<text x="250" y="178" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">points</text>
+<polyline points="370,150 370,80" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#02-ros-graph-normal)"/>
+<text x="378" y="118" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/glim_ros/odom</text>
+<polyline points="460,55 510,55" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#02-ros-graph-normal)"/>
+<polyline points="220,130 510,130" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#02-ros-graph-normal)"/>
+<text x="245" y="123" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/gnss</text>
+<polyline points="585,110 585,80" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#02-ros-graph-normal)"/>
+<text x="593" y="100" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/odometry/gps</text>
+<polyline points="700,55 750,55" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#02-ros-graph-normal)"/>
+<text x="725" y="48" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">TF</text>
+<polyline points="915,140 915,220" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#02-ros-graph-normal)"/>
+<text x="907" y="185" font-size="11" text-anchor="end" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/cmd_vel</text>
+<polyline points="50,125 28,125 28,375" fill="none" stroke="#E06A00" stroke-width="1.4"/>
+<polyline points="28,370 28,380" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#02-ros-graph-acc)"/>
+<text x="36" y="335" font-size="11" text-anchor="start" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/gnss</text>
+<polyline points="135,290 135,380" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#02-ros-graph-acc)"/>
+<text x="143" y="340" font-size="11" text-anchor="start" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">back camera (JPEG)</text>
+<polyline points="690,80 690,380" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#02-ros-graph-acc)"/>
+<text x="682" y="330" font-size="11" text-anchor="end" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/odometry/global</text>
+<polyline points="560,380 560,150" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#02-ros-graph-acc)"/>
+<text x="552" y="300" font-size="11" text-anchor="end" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/fromLL</text>
+<polyline points="790,380 790,140" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#02-ros-graph-acc)"/>
+<text x="782" y="240" font-size="11" text-anchor="end" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">NavigateThroughPoses</text>
+<text x="782" y="253" font-size="11" text-anchor="end" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">NavigateToPose · /speed_limit</text>
+<polyline points="900,280 900,380" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#02-ros-graph-acc)"/>
+<text x="908" y="330" font-size="11" text-anchor="start" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/bunker_status</text>
+</svg>
+</div><figcaption>Drivers feed GLIM and two EKFs; navsat_transform turns GNSS into map coordinates. jo_operator (orange edges) reads the
+global odometry, GNSS, Bunker status and camera, and drives Nav2.</figcaption></figure>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Direction</th>
+  <th>Interface</th>
+  <th>Type</th>
+  <th>Use in jo_operator</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>in</td>
+  <td><code>/odometry/global</code></td>
+  <td><code>nav_msgs/Odometry</code> (map frame)</td>
+  <td>pose → progress <code>s</code>, cross-track; staleness &gt; 1 s = anomaly</td>
+</tr>
+<tr>
+  <td>in</td>
+  <td><code>/gnss</code></td>
+  <td><code>sensor_msgs/NavSatFix</code></td>
+  <td>fix status and age (&gt; 2 s = anomaly); position for the map</td>
+</tr>
+<tr>
+  <td>in</td>
+  <td><code>/bunker_status</code></td>
+  <td><code>bunker_msgs/BunkerStatus</code></td>
+  <td><code>battery_voltage</code>, <code>error_code</code>; age &gt; 2 s = anomaly</td>
+</tr>
+<tr>
+  <td>in</td>
+  <td><code>/back_camera/camera/color/image_raw/compressed</code></td>
+  <td><code>sensor_msgs/CompressedImage</code></td>
+  <td>JPEG served at <code>/api/camera.jpg</code></td>
+</tr>
+<tr>
+  <td>call</td>
+  <td><code>/fromLL</code></td>
+  <td><code>robot_localization/FromLL</code></td>
+  <td>mission lat/lon → map x/y at mission load (needs the GPS datum)</td>
+</tr>
+<tr>
+  <td>action</td>
+  <td><code>navigate_to_pose</code></td>
+  <td><code>nav2_msgs/NavigateToPose</code></td>
+  <td>approach to the corridor start</td>
+</tr>
+<tr>
+  <td>action</td>
+  <td><code>navigate_through_poses</code></td>
+  <td><code>nav2_msgs/NavigateThroughPoses</code></td>
+  <td>each advance; the exit path</td>
+</tr>
+<tr>
+  <td>out</td>
+  <td><code>/speed_limit</code></td>
+  <td><code>nav2_msgs/SpeedLimit</code> (absolute m/s), every 0.5 s</td>
+  <td>0.3 approach/exit, 0.5 work</td>
+</tr>
+<tr>
+  <td>out</td>
+  <td><code>/cmd_vel</code></td>
+  <td><code>geometry_msgs/Twist</code></td>
+  <td><strong>zero only</strong>, for 1 s after STOP</td>
+</tr>
+</tbody>
+</table></div>
+<p>Nav2 BT plugin ids assumed: planner <code>GridBased</code>, controller <code>FollowPath</code> (they match <code>nav2_local_gps_voxel.yaml</code>).
+Both Jazzy <code>PoseStamped[]</code> and Kilted <code>nav_msgs/Goals</code> goal formats are handled.</p>
+<h2 id="mission-model-and-corridor-geometry"><span class="sec-num">7</span><span>Mission model and corridor geometry</span></h2>
+<pre><code class="language-yaml">description: &quot;SP24 km 3+200 → 3+900&quot;   # optional, shown in the app
+points: {a: {lat: …, lon: …}, …}
+mission: [a, b, c, d]                    # work corridor, in driving order
+exit: [d_side, parking]                  # optional: path from the end of work to parking
+</code></pre>
+<p>Same format as <code>jo_navigation/missions</code> (survey with the Emlid → <code>csv_to_mission.py</code>), plus the two optional keys.</p>
+<ul>
+<li><strong>Load:</strong> every point goes through <code>/fromLL</code> → a polyline in the map frame (<code>Corridor</code>).</li>
+<li><strong>Progress:</strong> <code>project(x, y)</code> gives the arc length <code>s</code> (m from the first waypoint) and the cross-track distance.</li>
+<li><strong>Advance N m:</strong> target <code>s + N</code> (capped at <code>max_advance</code> = 30 m and at the corridor end); <code>slice(s, target, 2 m)</code> gives
+poses every 2 m along the polyline, sent as one <code>NavigateThroughPoses</code>. The robot follows the road shape, not a straight line.</li>
+<li><strong>Approach:</strong> if the robot is within 1 m of the corridor when authorized, it goes straight to HOLD; otherwise
+<code>NavigateToPose</code> to <code>pose_at(0)</code>.</li>
+<li><strong>End:</strong> within <code>end_tolerance</code> (0.5 m) of the end, Advance is refused; <em>Termina missione</em> runs the exit path if there is
+one, otherwise the mission ends and the robot is driven out with the RC.</li>
+</ul>
+<h2 id="state-machine"><span class="sec-num">8</span><span>State machine</span></h2>
+<figure class="diagram" id="fig-03-state-machine"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 390" role="img" aria-label="Mission state machine: the robot only moves in GOING_TO_START, ADVANCING and GOING_TO_EXIT; any anomaly there or in HOLD leads to SAFE_STOP, which only a human can leave." font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="03-state-machine-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="03-state-machine-normal-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker><marker id="03-state-machine-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E06A00"/></marker><marker id="03-state-machine-acc-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#E06A00"/></marker><marker id="03-state-machine-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D4372A"/></marker><marker id="03-state-machine-stop-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#D4372A"/></marker></defs>
+<rect x="420" y="20" width="160" height="44" rx="6" fill="#D4372A" fill-opacity="0.13" stroke="#D4372A" stroke-opacity="1" stroke-width="1.4"/>
+<text x="500.0" y="46.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#D4372A">SAFE_STOP</text>
+<rect x="20" y="140" width="90" height="44" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="65.0" y="166.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">IDLE</text>
+<rect x="150" y="140" width="120" height="44" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="210.0" y="166.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">PRECHECK</text>
+<rect x="310" y="140" width="100" height="44" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="360.0" y="166.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">READY</text>
+<rect x="450" y="140" width="160" height="44" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="530.0" y="166.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">GOING_TO_START</text>
+<rect x="660" y="140" width="100" height="44" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="710.0" y="166.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">HOLD</text>
+<rect x="820" y="140" width="130" height="44" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="885.0" y="166.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">ADVANCING</text>
+<rect x="640" y="280" width="160" height="44" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="720.0" y="306.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">GOING_TO_EXIT</text>
+<rect x="860" y="280" width="100" height="44" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="910.0" y="306.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">DONE</text>
+<polyline points="110,162 150,162" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="130" y="155" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">load</text>
+<polyline points="270,155 310,155" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="290" y="148" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">arm</text>
+<polyline points="310,172 270,172" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="290" y="196" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">disarm</text>
+<polyline points="410,162 450,162" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="430" y="124" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">authorize</text>
+<polyline points="610,162 660,162" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="635" y="155" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">at start</text>
+<polyline points="760,155 820,155" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="790" y="124" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">advance N m</text>
+<polyline points="820,172 760,172" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="790" y="200" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">target reached</text>
+<polyline points="370,184 370,215 680,215 680,184" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="525" y="232" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">already on the corridor (≤ 1 m)</text>
+<polyline points="705,184 705,280" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="699" y="262" font-size="11" text-anchor="end" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">end mission</text>
+<polyline points="745,184 745,245 910,245 910,280" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="828" y="262" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">no exit path</text>
+<polyline points="800,302 860,302" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#03-state-machine-normal)"/>
+<text x="830" y="295" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">exited</text>
+<polyline points="530,140 530,100" fill="none" stroke="#D4372A" stroke-width="1.4"/>
+<polyline points="710,140 710,100" fill="none" stroke="#D4372A" stroke-width="1.4"/>
+<polyline points="885,140 885,100" fill="none" stroke="#D4372A" stroke-width="1.4"/>
+<polyline points="720,324 720,360 978,360 978,100" fill="none" stroke="#D4372A" stroke-width="1.4"/>
+<polyline points="500,100 978,100" fill="none" stroke="#D4372A" stroke-width="1.4"/>
+<circle cx="530" cy="100" r="3" fill="#D4372A"/>
+<circle cx="710" cy="100" r="3" fill="#D4372A"/>
+<circle cx="885" cy="100" r="3" fill="#D4372A"/>
+<polyline points="500,100 500,64" fill="none" stroke="#D4372A" stroke-width="1.4" marker-end="url(#03-state-machine-stop)"/>
+<text x="805" y="92" font-size="11" text-anchor="middle" font-weight="normal" fill="#D4372A" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">STOP · anomaly · Nav2 abort/reject · tablet lost (while moving)</text>
+<polyline points="420,42 360,42 360,140" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#03-state-machine-normal)"/>
+<text x="352" y="60" font-size="11" text-anchor="end" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">resume, not on site</text>
+<polyline points="580,34 640,34 640,120 690,120 690,140" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#03-state-machine-normal)"/>
+<text x="648" y="60" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">resume, on site</text>
+<polyline points="580,26 992,26 992,302 960,302" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#03-state-machine-normal)"/>
+<text x="780" y="19" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">abort → manual driving</text>
+</svg>
+</div><figcaption>The robot moves only in the orange states. Any anomaly there, or in HOLD, leads to SAFE_STOP, which only a human can leave.</figcaption></figure>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>State</th>
+  <th>Commands accepted (from the device in control)</th>
+  <th>Leaves on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>IDLE</td>
+  <td><code>load_mission</code></td>
+  <td>mission loaded → PRECHECK</td>
+</tr>
+<tr>
+  <td>PRECHECK</td>
+  <td><code>load_mission</code>, <code>unload</code>, <code>set_check</code>, <code>arm</code></td>
+  <td><code>arm</code> (all pre-checks pass: automatic ones and manual ticks) → READY</td>
+</tr>
+<tr>
+  <td>READY</td>
+  <td><code>authorize</code>, <code>disarm</code></td>
+  <td>on corridor → HOLD; otherwise → GOING_TO_START</td>
+</tr>
+<tr>
+  <td>GOING_TO_START</td>
+  <td>—</td>
+  <td>goal succeeded → HOLD</td>
+</tr>
+<tr>
+  <td>HOLD</td>
+  <td><code>advance</code>, <code>end_mission</code></td>
+  <td>→ ADVANCING, GOING_TO_EXIT or DONE</td>
+</tr>
+<tr>
+  <td>ADVANCING</td>
+  <td>—</td>
+  <td>goal succeeded → HOLD</td>
+</tr>
+<tr>
+  <td>GOING_TO_EXIT</td>
+  <td>—</td>
+  <td>goal succeeded → DONE</td>
+</tr>
+<tr>
+  <td>SAFE_STOP</td>
+  <td><code>resume</code>, <code>abort</code></td>
+  <td><code>resume</code> (no active anomaly) → HOLD if on site, else READY; <code>abort</code> → DONE</td>
+</tr>
+<tr>
+  <td>DONE</td>
+  <td><code>new_mission</code>, <code>load_mission</code></td>
+  <td>→ IDLE / PRECHECK</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>stop</code> (any device) and <code>take_control</code> are accepted in every state.</p>
+<p>Every Nav2 goal carries a <strong>token</strong>. STOP, takeover and SAFE_STOP increment it, so a late result from a cancelled goal is ignored.</p>
+<h2 id="control-ownership"><span class="sec-num">9</span><span>Control ownership</span></h2>
+<ul>
+<li>One device has control (<code>controller_id</code>). Other devices see the status and can press STOP.</li>
+<li><em>Prendi controllo</em> succeeds immediately if the current owner's heartbeat is older than <code>takeover_timeout</code> (5 s); otherwise it
+needs a confirmation (<code>force</code>). A forced takeover <strong>while moving</strong> puts the robot in SAFE_STOP.</li>
+<li>Each browser has a persistent <code>client_id</code> (local storage), so a page reload keeps control.</li>
+</ul>
+<h2 id="runtime-one-advance"><span class="sec-num">10</span><span>Runtime: one advance</span></h2>
+<figure class="diagram" id="fig-04-advance-sequence"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 610" role="img" aria-label="Sequence of one “AVANZA 10 m”: the tablet sends one command, the robot slices the corridor and runs one Nav2 goal; the watchdog runs in parallel the whole time." font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="04-advance-sequence-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="04-advance-sequence-normal-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker><marker id="04-advance-sequence-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E06A00"/></marker><marker id="04-advance-sequence-acc-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#E06A00"/></marker><marker id="04-advance-sequence-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D4372A"/></marker><marker id="04-advance-sequence-stop-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#D4372A"/></marker></defs>
+<rect x="10" y="20" width="140" height="36" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="80.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Tablet</text>
+<polyline points="80,56 80,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="180" y="20" width="140" height="36" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="250.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">FastAPI / WS</text>
+<polyline points="250,56 250,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="350" y="20" width="140" height="36" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="420.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">Controller</text>
+<polyline points="420,56 420,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="520" y="20" width="140" height="36" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="590.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">ros_backend</text>
+<polyline points="590,56 590,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="690" y="20" width="140" height="36" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="760.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Nav2</text>
+<polyline points="760,56 760,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="850" y="20" width="140" height="36" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="920.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Bunker + EKF</text>
+<polyline points="920,56 920,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<polyline points="80,92 246,92" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="165.0" y="86" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">POST /api/command  advance 10</text>
+<polyline points="250,128 416,128" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="335.0" y="122" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">command(client, &quot;advance&quot;)</text>
+<rect x="412" y="150" width="16" height="22" fill="currentColor" fill-opacity="0.12"/>
+<text x="434" y="165" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" font-style="italic" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">is caller in control? HOLD? no anomaly? → slice corridor s … s+10 m, one pose every 2 m</text>
+<polyline points="420,196 586,196" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="505.0" y="190" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">navigate_through(poses, token)</text>
+<polyline points="590,232 756,232" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#04-advance-sequence-acc)"/>
+<text x="675.0" y="226" font-size="11" text-anchor="middle" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">NavigateThroughPoses + no-recovery BT</text>
+<polyline points="590,268 756,268" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="675.0" y="262" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/speed_limit 0.5 m/s (every 0.5 s)</text>
+<polyline points="760,304 916,304" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="840.0" y="298" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/cmd_vel</text>
+<polyline points="920,340 594,340" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="755.0" y="334" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/odometry/global · /gnss · /bunker_status</text>
+<polyline points="590,376 424,376" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="505.0" y="370" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">update_pose → s, cross-track</text>
+<rect x="412" y="398" width="16" height="22" fill="currentColor" fill-opacity="0.12"/>
+<text x="434" y="413" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" font-style="italic" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">tick() at 10 Hz: anomaly found → cancel goal + zero /cmd_vel → SAFE_STOP</text>
+<polyline points="80,444 246,444" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="165.0" y="438" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">heartbeat {&quot;type&quot;:&quot;hb&quot;} every 0.5 s</text>
+<polyline points="250,480 84,480" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="165.0" y="474" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">status snapshot 5×/s</text>
+<polyline points="760,516 594,516" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="675.0" y="510" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">result SUCCEEDED</text>
+<polyline points="590,552 424,552" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="505.0" y="546" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">on_nav_result(token)  (stale tokens ignored)</text>
+<rect x="412" y="574" width="16" height="22" fill="currentColor" fill-opacity="0.12"/>
+<text x="434" y="589" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" font-style="italic" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">state → HOLD, &quot;Avanzamento completato&quot;</text>
+</svg>
+</div><figcaption>One &quot;AVANZA 10 m&quot;: one HTTP command, one Nav2 goal. The heartbeat and the 10 Hz watchdog run in parallel the whole time.</figcaption></figure>
+<h2 id="safety-design"><span class="sec-num">11</span><span>Safety design</span></h2>
+<p>Principles:</p>
+<ol>
+<li><strong>Fail to stopped.</strong> Every unexpected condition leads to SAFE_STOP: cancel the goal, publish zero <code>/cmd_vel</code> for 1 s.</li>
+<li><strong>A human resumes.</strong> No automatic restart, and no Nav2 recovery manoeuvres.</li>
+<li><strong>Software sits below the hardware.</strong> The E-STOP and the RC remain primary; the app says so to the operator.</li>
+<li><strong>The tablet is untrusted for safety.</strong> Losing it stops the robot; it can only send high-level commands.</li>
+</ol>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Trigger</th>
+  <th>When checked</th>
+  <th>Reaction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>STOP button (any device)</td>
+  <td>always</td>
+  <td>SAFE_STOP</td>
+</tr>
+<tr>
+  <td>No heartbeat from the controlling device &gt; 2 s, or its WebSocket closes</td>
+  <td>while moving</td>
+  <td>SAFE_STOP (≈ 0.6 s measured on WS close)</td>
+</tr>
+<tr>
+  <td>Odometry &gt; 1 s old; GNSS &gt; 2 s old; fix status &lt; <code>min_gnss_status</code></td>
+  <td>moving or HOLD</td>
+  <td>SAFE_STOP</td>
+</tr>
+<tr>
+  <td><code>/bunker_status</code> &gt; 2 s old; battery &lt; <code>battery_low_v</code></td>
+  <td>moving or HOLD</td>
+  <td>SAFE_STOP</td>
+</tr>
+<tr>
+  <td>Nav2 action servers not available</td>
+  <td>moving or HOLD</td>
+  <td>SAFE_STOP</td>
+</tr>
+<tr>
+  <td>Cross-track &gt; 1.5 m</td>
+  <td>HOLD / ADVANCING</td>
+  <td>SAFE_STOP</td>
+</tr>
+<tr>
+  <td>Nav2 goal aborted or rejected</td>
+  <td>moving</td>
+  <td>SAFE_STOP</td>
+</tr>
+<tr>
+  <td>Robot &gt; 3 m past the advance target</td>
+  <td>ADVANCING</td>
+  <td>SAFE_STOP</td>
+</tr>
+<tr>
+  <td>Speed</td>
+  <td>always</td>
+  <td><code>/speed_limit</code> 0.3 / 0.5 m/s; optional smoother cap 0.8 m/s</td>
+</tr>
+</tbody>
+</table></div>
+<p>Not covered (accepted for the MVP, engineers on site): traffic from behind, people near the robot (only the Nav2 lidar costmap
+stops for obstacles), lights and sign, network authentication (WPA2 only, plain HTTP).</p>
+<h2 id="http-websocket-api"><span class="sec-num">12</span><span>HTTP / WebSocket API</span></h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Endpoint</th>
+  <th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>GET /</code></td>
+  <td>operator page (no-cache)</td>
+</tr>
+<tr>
+  <td><code>GET /api/missions</code></td>
+  <td>mission names in <code>mission_dir</code></td>
+</tr>
+<tr>
+  <td><code>POST /api/command</code> <code>{client_id, cmd, args}</code></td>
+  <td>every command; <code>200 {ok, message}</code> or <code>409</code> with the reason in Italian</td>
+</tr>
+<tr>
+  <td><code>GET /api/camera.jpg</code></td>
+  <td>latest rear-camera frame (404 if none)</td>
+</tr>
+<tr>
+  <td><code>WS /ws?client_id=…</code></td>
+  <td>server → status snapshot 5×/s; client → <code>{&quot;type&quot;:&quot;hb&quot;}</code> every 0.5 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>Commands: <code>take_control{force}</code>, <code>stop</code>, <code>load_mission{name}</code>, <code>unload</code>, <code>set_check{id,value}</code>, <code>arm</code>, <code>disarm</code>, <code>authorize</code>,
+<code>advance{meters}</code>, <code>end_mission</code>, <code>resume</code>, <code>abort</code>, <code>new_mission</code>, <code>sim_fault{name,value}</code> (in-process simulator only).</p>
+<p>The snapshot contains: state and label, whether this device has control, allowed commands, pre-checks, active anomalies,
+progress (<code>s</code>, length, cross-track, target), robot (pose, lat/lon, GNSS status, battery, Bunker error), corridor polyline for the
+map, and the last 10 events.</p>
+<h2 id="configuration-config-operator-yaml"><span class="sec-num">13</span><span>Configuration (<code>config/operator.yaml</code>)</span></h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Group</th>
+  <th>Keys (default)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Server</td>
+  <td><code>host</code> (0.0.0.0), <code>port</code> (8080), <code>mission_dir</code> (<code>/home/ros/src/jo_navigation/missions</code>)</td>
+</tr>
+<tr>
+  <td>Interfaces</td>
+  <td><code>odom_topic</code>, <code>gnss_topic</code>, <code>bunker_status_topic</code>, <code>camera_topic</code>, <code>cmd_vel_topic</code>, <code>speed_limit_topic</code>, <code>fromll_service</code>, <code>map_frame</code></td>
+</tr>
+<tr>
+  <td>Behaviour trees</td>
+  <td><code>through_poses_bt</code>, <code>to_pose_bt</code>: <code>package</code> (no-recovery BTs), <code>&quot;&quot;</code> (Nav2 default) or a path</td>
+</tr>
+<tr>
+  <td>Watchdog</td>
+  <td><code>comm_timeout</code> 2.0, <code>takeover_timeout</code> 5.0, <code>odom_timeout</code> 1.0, <code>gnss_timeout</code> 2.0, <code>bunker_timeout</code> 2.0</td>
+</tr>
+<tr>
+  <td>Thresholds</td>
+  <td><code>min_gnss_status</code> 0, <code>require_bunker</code> true, <code>battery_low_v</code> <strong>46.0 (placeholder)</strong>, <code>max_cross_track</code> 1.5</td>
+</tr>
+<tr>
+  <td>Motion</td>
+  <td><code>work_speed</code> 0.5, <code>approach_speed</code> 0.3, <code>advance_steps</code> [5, 10, 20], <code>max_advance</code> 30, <code>slice_spacing</code> 2.0, <code>on_corridor_tolerance</code> 1.0, <code>end_tolerance</code> 0.5</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="simulation"><span class="sec-num">14</span><span>Simulation</span></h2>
+<p>Two levels, for two different questions:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th></th>
+  <th>In-process simulator (<code>--sim</code>)</th>
+  <th>Gazebo (<code>sim/</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Question it answers</td>
+  <td>Does the app and its state machine behave? Can an operator use it?</td>
+  <td>Does the real ROS stack (EKFs, navsat, Nav2, <code>ros_backend</code>) work with the app?</td>
+</tr>
+<tr>
+  <td>Runs</td>
+  <td>Anywhere with Python, in seconds</td>
+  <td>Docker + NVIDIA, Gazebo Harmonic, minutes</td>
+</tr>
+<tr>
+  <td>Robot model</td>
+  <td>Kinematic point on the corridor</td>
+  <td>jo_sim tracked vehicle, lidar, RGB-D, IMU</td>
+</tr>
+<tr>
+  <td>Faults</td>
+  <td>UI panel: GPS loss, battery, obstacle, dead base</td>
+  <td>ROS services on <code>jo_sim_robot</code> + boxes spawned in Gazebo</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="diagram" id="fig-05-robot-vs-sim"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" role="img" aria-label="The simulation replaces only the sources of each topic; the topic names and the whole stack that reads them are the same as on the robot." font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="05-robot-vs-sim-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="05-robot-vs-sim-normal-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker><marker id="05-robot-vs-sim-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E06A00"/></marker><marker id="05-robot-vs-sim-acc-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#E06A00"/></marker><marker id="05-robot-vs-sim-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D4372A"/></marker><marker id="05-robot-vs-sim-stop-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#D4372A"/></marker></defs>
+<text x="160" y="30" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">On the robot (jo-zotac)</text>
+<text x="500" y="30" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Same ROS names</text>
+<text x="840" y="30" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">In simulation (sim/)</text>
+<rect x="20" y="50" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="70.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Xsens MTi driver</text>
+<rect x="360" y="50" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="70.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/imu/data</text>
+<rect x="700" y="50" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="840.0" y="70.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Gazebo IMU sensor</text>
+<polyline points="300,66 360,66" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,66 640,66" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<rect x="20" y="94" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="114.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Velodyne driver</text>
+<rect x="360" y="94" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="114.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/velodyne_points</text>
+<rect x="700" y="94" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="840.0" y="114.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">RGL lidar plugin</text>
+<polyline points="300,110 360,110" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,110 640,110" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<rect x="20" y="138" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="158.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">RealSense ×2 driver</text>
+<rect x="360" y="138" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="158.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/…/camera/… (color, points)</text>
+<rect x="700" y="138" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="840.0" y="158.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Gazebo RGB-D, renamed by the bridge</text>
+<polyline points="300,154 360,154" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,154 640,154" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<rect x="20" y="182" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="202.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Xsens GNSS + NTRIP</text>
+<rect x="360" y="182" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="202.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/gnss</text>
+<rect x="700" y="182" width="280" height="32" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="840.0" y="202.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">jo_sim_robot: ground truth → lat/lon</text>
+<polyline points="300,198 360,198" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,198 640,198" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-acc)"/>
+<rect x="20" y="226" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="246.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">bunker_base (CAN)</text>
+<rect x="360" y="226" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="246.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/bunker_status</text>
+<rect x="700" y="226" width="280" height="32" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="840.0" y="246.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">jo_sim_robot: simulated battery</text>
+<polyline points="300,242 360,242" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,242 640,242" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-acc)"/>
+<rect x="20" y="270" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="290.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">GLIM (robot config)</text>
+<rect x="360" y="270" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="290.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/glim_ros/odom</text>
+<rect x="700" y="270" width="280" height="32" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="840.0" y="290.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">ground truth, or GLIM (sim config)</text>
+<polyline points="300,286 360,286" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,286 640,286" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-acc)"/>
+<rect x="20" y="314" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="334.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">bunker_base → tracks</text>
+<rect x="360" y="314" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="334.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/cmd_vel</text>
+<rect x="700" y="314" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="840.0" y="334.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">TrackedVehicle plugin</text>
+<polyline points="360,330 300,330" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="640,330 700,330" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="500,346 500,380" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<rect x="250" y="380" width="500" height="80" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="403.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Unchanged in both</text>
+<text x="500.0" y="418.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">jo_navigation @ 7781883: localization_gps + navigation_gps</text>
+<text x="500.0" y="432.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">jo_operator: operator.yaml (+ sim time, mission folder)</text>
+<text x="500.0" y="446.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">web app on :8080</text>
+</svg>
+</div><figcaption>The Gazebo simulation replaces only the source of each topic. Topic names, jo_navigation (at the robot's commit) and
+jo_operator are the same as on the robot.</figcaption></figure>
+<p><code>sim/jo_sim_bridge</code> provides: a Gazebo↔ROS bridge config with real-robot topic names, a ground-truth <code>OdometryPublisher</code>
+injected into the robot description at launch (the model files are untouched), the <code>jo_sim_robot</code> node (GNSS, Bunker status,
+JPEG camera, optional ground-truth <code>/glim_ros/odom</code>, fault services), a road world generated from the mission file, and a launch
+file that mirrors <code>mission_mode</code>. Details: <code>sim/README.md</code>.</p>
+<h2 id="verification-status"><span class="sec-num">15</span><span>Verification status</span></h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Check</th>
+  <th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Controller + mission unit tests (22)</td>
+  <td>pass</td>
+</tr>
+<tr>
+  <td>Geodesy unit tests for the Gazebo bridge (7)</td>
+  <td>pass</td>
+</tr>
+<tr>
+  <td>End-to-end over HTTP + WS against the in-process simulator</td>
+  <td>pass</td>
+</tr>
+<tr>
+  <td>WebSocket closed mid-advance → SAFE_STOP</td>
+  <td>pass, ≈ 0.6 s</td>
+</tr>
+<tr>
+  <td>UI in headless Chromium, 412 px phone width</td>
+  <td>pass, no console errors</td>
+</tr>
+<tr>
+  <td>Gazebo simulation launched</td>
+  <td><strong>not done</strong> (needs the Docker group + nvidia-container-toolkit on the dev PC)</td>
+</tr>
+<tr>
+  <td>Under ROS 2 on the robot</td>
+  <td><strong>not done</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="risks-and-open-questions"><span class="sec-num">16</span><span>Risks and open questions</span></h2>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Item</th>
+  <th>Impact</th>
+  <th>Next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>navsat_transform heading: <code>use_odometry_yaw</code> + <code>yaw_offset: 1.57</code> + relative IMU seems to assume the robot <strong>starts facing north</strong></td>
+  <td>Map rotated by the start heading → robot leaves the corridor (caught by the cross-track check)</td>
+  <td>Confirm with the jo_navigation author; reproduce in Gazebo with <code>x_bearing_deg</code></td>
+</tr>
+<tr>
+  <td><code>battery_low_v</code> 46.0 V is a placeholder</td>
+  <td>Late or early stops</td>
+  <td>Measure the real pack under load</td>
+</tr>
+<tr>
+  <td><code>min_gnss_status</code>: how the Xsens reports RTK</td>
+  <td>GPS-quality check too weak or always failing</td>
+  <td>Read <code>/gnss</code> with RTK fixed</td>
+</tr>
+<tr>
+  <td>Custom BTs might not load in <code>bt_navigator</code></td>
+  <td>Advances rejected → SAFE_STOP</td>
+  <td>Watch the log on the first advance; fallback <code>&quot;&quot;</code> (defaults, with recoveries)</td>
+</tr>
+<tr>
+  <td>Short advances may be jerky with the Graceful controller</td>
+  <td>Comfort, timing</td>
+  <td>Fallback: send the slice to <code>follow_path</code> directly (≈ 1 day)</td>
+</tr>
+<tr>
+  <td>Reliability of GPS localization and Nav2</td>
+  <td>Frequent safety stops</td>
+  <td>Tuning in a closed area</td>
+</tr>
+<tr>
+  <td><code>use_sim_time: True</code> hard-coded in the Nav2 YAML</td>
+  <td>Wrong clock on the robot if the launch arg is not passed</td>
+  <td><code>navigation_gps.launch.py</code> rewrites it; verify on the robot</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="roadmap-to-a-closed-road-test-1-5-2-weeks"><span class="sec-num">17</span><span>Roadmap to a closed-road test (≈ 1.5–2 weeks)</span></h2>
+<ol>
+<li>Run the Gazebo simulation; fix what the first launch shows.</li>
+<li>First run on the robot: apply the patch, <code>mission_mode</code>.</li>
+<li>Bench test: STOP, Wi-Fi loss, <code>/speed_limit</code> applied, <code>/bunker_status</code> received.</li>
+<li>Tuning in a closed area: battery threshold, GNSS status, cross-track limit, speeds.</li>
+<li>Network: router, fixed lease, QR code with the URL, tablet screen timeout &quot;never&quot;.</li>
+<li>Real routes: Emlid survey → <code>csv_to_mission.py</code> → <code>exit:</code>.</li>
+<li>Trial with an operator who has not seen the app.</li>
+<li>Validation levels 1–3 from the proposal (level 4, open road, needs authorization).</li>
+</ol>
+
+    <footer>Generated from <code>docs/ARCHITECTURE.md</code> and <code>docs/architecture/make_diagrams.py</code>.
+      Orange marks what this project adds; red marks the safety stop.</footer>
+  </main>
+</div>

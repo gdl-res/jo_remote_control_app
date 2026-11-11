@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" role="img" aria-label="The simulation replaces only the sources of each topic; the topic names and the whole stack that reads them are the same as on the robot." font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" width="1000" height="470" color="#1E2A30">
+<defs><marker id="05-robot-vs-sim-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="05-robot-vs-sim-normal-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker><marker id="05-robot-vs-sim-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E06A00"/></marker><marker id="05-robot-vs-sim-acc-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#E06A00"/></marker><marker id="05-robot-vs-sim-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D4372A"/></marker><marker id="05-robot-vs-sim-stop-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#D4372A"/></marker></defs>
+<rect width="1000" height="470" fill="#FFFFFF"/>
+<text x="160" y="30" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">On the robot (jo-zotac)</text>
+<text x="500" y="30" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Same ROS names</text>
+<text x="840" y="30" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">In simulation (sim/)</text>
+<rect x="20" y="50" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="70.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Xsens MTi driver</text>
+<rect x="360" y="50" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="70.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/imu/data</text>
+<rect x="700" y="50" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="840.0" y="70.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Gazebo IMU sensor</text>
+<polyline points="300,66 360,66" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,66 640,66" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<rect x="20" y="94" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="114.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Velodyne driver</text>
+<rect x="360" y="94" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="114.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/velodyne_points</text>
+<rect x="700" y="94" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="840.0" y="114.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">RGL lidar plugin</text>
+<polyline points="300,110 360,110" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,110 640,110" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<rect x="20" y="138" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="158.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">RealSense ×2 driver</text>
+<rect x="360" y="138" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="158.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/…/camera/… (color, points)</text>
+<rect x="700" y="138" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="840.0" y="158.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Gazebo RGB-D, renamed by the bridge</text>
+<polyline points="300,154 360,154" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,154 640,154" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<rect x="20" y="182" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="202.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Xsens GNSS + NTRIP</text>
+<rect x="360" y="182" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="202.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/gnss</text>
+<rect x="700" y="182" width="280" height="32" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="840.0" y="202.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">jo_sim_robot: ground truth → lat/lon</text>
+<polyline points="300,198 360,198" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,198 640,198" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-acc)"/>
+<rect x="20" y="226" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="246.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">bunker_base (CAN)</text>
+<rect x="360" y="226" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="246.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/bunker_status</text>
+<rect x="700" y="226" width="280" height="32" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="840.0" y="246.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">jo_sim_robot: simulated battery</text>
+<polyline points="300,242 360,242" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,242 640,242" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-acc)"/>
+<rect x="20" y="270" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="290.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">GLIM (robot config)</text>
+<rect x="360" y="270" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="290.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/glim_ros/odom</text>
+<rect x="700" y="270" width="280" height="32" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="840.0" y="290.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">ground truth, or GLIM (sim config)</text>
+<polyline points="300,286 360,286" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="700,286 640,286" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-acc)"/>
+<rect x="20" y="314" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="160.0" y="334.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">bunker_base → tracks</text>
+<rect x="360" y="314" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="334.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">/cmd_vel</text>
+<rect x="700" y="314" width="280" height="32" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="840.0" y="334.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">TrackedVehicle plugin</text>
+<polyline points="360,330 300,330" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="640,330 700,330" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<polyline points="500,346 500,380" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#05-robot-vs-sim-normal)"/>
+<rect x="250" y="380" width="500" height="80" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="500.0" y="403.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Unchanged in both</text>
+<text x="500.0" y="418.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">jo_navigation @ 7781883: localization_gps + navigation_gps</text>
+<text x="500.0" y="432.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">jo_operator: operator.yaml (+ sim time, mission folder)</text>
+<text x="500.0" y="446.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">web app on :8080</text>
+</svg>

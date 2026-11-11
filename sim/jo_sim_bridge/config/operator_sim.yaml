@@ -1,0 +1,6 @@
+# Overrides applied on top of jo_operator/config/operator.yaml in simulation.
+# Everything else (topics, timeouts, speeds, battery threshold) is the robot configuration.
+jo_operator:
+  ros__parameters:
+    use_sim_time: true
+    mission_dir: "/home/ros/src/jo_operator/missions"   # demo_strada.yaml matches the jo_road world

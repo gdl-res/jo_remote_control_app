@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 610" role="img" aria-label="Sequence of one “AVANZA 10 m”: the tablet sends one command, the robot slices the corridor and runs one Nav2 goal; the watchdog runs in parallel the whole time." font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" width="1000" height="610" color="#1E2A30">
+<defs><marker id="04-advance-sequence-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="04-advance-sequence-normal-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker><marker id="04-advance-sequence-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E06A00"/></marker><marker id="04-advance-sequence-acc-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#E06A00"/></marker><marker id="04-advance-sequence-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D4372A"/></marker><marker id="04-advance-sequence-stop-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#D4372A"/></marker></defs>
+<rect width="1000" height="610" fill="#FFFFFF"/>
+<rect x="10" y="20" width="140" height="36" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="80.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Tablet</text>
+<polyline points="80,56 80,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="180" y="20" width="140" height="36" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="250.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">FastAPI / WS</text>
+<polyline points="250,56 250,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="350" y="20" width="140" height="36" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="420.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">Controller</text>
+<polyline points="420,56 420,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="520" y="20" width="140" height="36" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="590.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="#E06A00">ros_backend</text>
+<polyline points="590,56 590,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="690" y="20" width="140" height="36" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="760.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Nav2</text>
+<polyline points="760,56 760,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="850" y="20" width="140" height="36" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="920.0" y="42.0" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Bunker + EKF</text>
+<polyline points="920,56 920,590" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+<polyline points="80,92 246,92" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="165.0" y="86" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">POST /api/command  advance 10</text>
+<polyline points="250,128 416,128" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="335.0" y="122" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">command(client, &quot;advance&quot;)</text>
+<rect x="412" y="150" width="16" height="22" fill="currentColor" fill-opacity="0.12"/>
+<text x="434" y="165" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" font-style="italic" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">is caller in control? HOLD? no anomaly? → slice corridor s … s+10 m, one pose every 2 m</text>
+<polyline points="420,196 586,196" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="505.0" y="190" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">navigate_through(poses, token)</text>
+<polyline points="590,232 756,232" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#04-advance-sequence-acc)"/>
+<text x="675.0" y="226" font-size="11" text-anchor="middle" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">NavigateThroughPoses + no-recovery BT</text>
+<polyline points="590,268 756,268" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="675.0" y="262" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/speed_limit 0.5 m/s (every 0.5 s)</text>
+<polyline points="760,304 916,304" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="840.0" y="298" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/cmd_vel</text>
+<polyline points="920,340 594,340" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="755.0" y="334" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/odometry/global · /gnss · /bunker_status</text>
+<polyline points="590,376 424,376" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="505.0" y="370" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">update_pose → s, cross-track</text>
+<rect x="412" y="398" width="16" height="22" fill="currentColor" fill-opacity="0.12"/>
+<text x="434" y="413" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" font-style="italic" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">tick() at 10 Hz: anomaly found → cancel goal + zero /cmd_vel → SAFE_STOP</text>
+<polyline points="80,444 246,444" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="165.0" y="438" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">heartbeat {&quot;type&quot;:&quot;hb&quot;} every 0.5 s</text>
+<polyline points="250,480 84,480" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="165.0" y="474" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">status snapshot 5×/s</text>
+<polyline points="760,516 594,516" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="675.0" y="510" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">result SUCCEEDED</text>
+<polyline points="590,552 424,552" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#04-advance-sequence-normal)"/>
+<text x="505.0" y="546" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">on_nav_result(token)  (stale tokens ignored)</text>
+<rect x="412" y="574" width="16" height="22" fill="currentColor" fill-opacity="0.12"/>
+<text x="434" y="589" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" font-style="italic" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">state → HOLD, &quot;Avanzamento completato&quot;</text>
+</svg>

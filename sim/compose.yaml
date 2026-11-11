@@ -1,0 +1,40 @@
+# Simulated JO robot with the real robot's ROS interfaces + the jo_operator web app.
+# Run ./setup.sh once first (clones jo_sim and the robot's jo_navigation into ./external, builds images).
+services:
+  jo-sim-operator:
+    build:
+      network: host
+      context: .
+      dockerfile: docker/Dockerfile
+    image: jo-sim-operator
+    privileged: true
+    stdin_open: true
+    tty: true
+    network_mode: host          # the app is at http://localhost:8080
+    ipc: host
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ~/.Xauthority:/tmp/.Xauthority:ro
+      - ./external/jo_sim/jo_description:/home/ros/src/jo_description
+      - ./external/jo_sim/jo_sim:/home/ros/src/jo_sim
+      - ./external/jo_navigation:/home/ros/src/jo_navigation     # the commit the robot (jo-zotac) uses
+      - ../jo_operator:/home/ros/src/jo_operator
+      - ./jo_sim_bridge:/home/ros/src/jo_sim_bridge
+    environment:
+      - DISPLAY=${DISPLAY}
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all,graphics,display,video,utility,compute
+      - __NV_PRIME_RENDER_OFFLOAD=1
+      - __GLX_VENDOR_LIBRARY_NAME=nvidia
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - XAUTHORITY=/tmp/.Xauthority
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}   # keep the sim off the robot's DDS domain on shared networks
+    command: bash

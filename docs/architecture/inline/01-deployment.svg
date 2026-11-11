@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" role="img" aria-label="Tablets talk only to jo_operator on the robot through the 4G router; the E-STOP and RC act on the Bunker directly, outside the software." font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="01-deployment-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker><marker id="01-deployment-normal-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="currentColor"/></marker><marker id="01-deployment-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#E06A00"/></marker><marker id="01-deployment-acc-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#E06A00"/></marker><marker id="01-deployment-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D4372A"/></marker><marker id="01-deployment-stop-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#D4372A"/></marker></defs>
+<rect x="20" y="40" width="200" height="100" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="120.0" y="73.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Operator tablet</text>
+<text x="120.0" y="88.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">browser (PWA, Italian UI)</text>
+<text x="120.0" y="102.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">holds control of the mission</text>
+<text x="120.0" y="116.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">heartbeat every 0.5 s</text>
+<rect x="20" y="180" width="200" height="70" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="120.0" y="205.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Other devices</text>
+<text x="120.0" y="220.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">watch the status</text>
+<text x="120.0" y="234.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">STOP only</text>
+<rect x="290" y="90" width="160" height="80" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="370.0" y="120.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">4G/5G router</text>
+<text x="370.0" y="135.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">Wi-Fi (WPA2)</text>
+<text x="370.0" y="149.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">fixed lease for the Zotac</text>
+<rect x="290" y="260" width="160" height="70" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="370.0" y="285.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Internet</text>
+<text x="370.0" y="300.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">NTRIP caster</text>
+<text x="370.0" y="314.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">OSM tiles · Leaflet CDN</text>
+<rect x="520" y="20" width="460" height="280" rx="10" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="6 5"/>
+<text x="532" y="38" font-size="11" text-anchor="start" font-weight="bold" fill="currentColor">Robot · Zotac PC · Docker &quot;jo-zotac&quot; · ROS 2 Jazzy · CycloneDDS</text>
+<rect x="545" y="50" width="410" height="70" rx="6" fill="#E06A00" fill-opacity="0.13" stroke="#E06A00" stroke-opacity="1" stroke-width="1.4"/>
+<text x="750.0" y="75.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#E06A00">jo_operator  (port 8080)</text>
+<text x="750.0" y="90.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">FastAPI + rclpy in one process</text>
+<text x="750.0" y="104.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">state machine · watchdog · anomaly checks</text>
+<rect x="545" y="160" width="200" height="80" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="645.0" y="190.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">jo_navigation</text>
+<text x="645.0" y="205.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">EKF odom + EKF map</text>
+<text x="645.0" y="219.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">navsat_transform · Nav2</text>
+<rect x="760" y="160" width="195" height="80" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="857.5" y="183.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Drivers</text>
+<text x="857.5" y="198.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">Xsens + NTRIP · Velodyne</text>
+<text x="857.5" y="212.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">RealSense ×2 · GLIM</text>
+<text x="857.5" y="226.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">bunker_base</text>
+<rect x="545" y="350" width="200" height="70" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="645.0" y="382.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Bunker Pro base</text>
+<text x="645.0" y="397.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">tracks · battery · CAN</text>
+<rect x="760" y="350" width="195" height="70" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.4"/>
+<text x="857.5" y="375.5" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">Sensors</text>
+<text x="857.5" y="390.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">MTi IMU/GNSS · VLP-16</text>
+<text x="857.5" y="404.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">2× D455 cameras</text>
+<rect x="290" y="350" width="160" height="70" rx="6" fill="#D4372A" fill-opacity="0.13" stroke="#D4372A" stroke-opacity="1" stroke-width="1.4"/>
+<text x="370.0" y="382.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#D4372A">E-STOP + RC remote</text>
+<text x="370.0" y="397.5" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor">primary safety devices</text>
+<polyline points="220,115 290,115" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)" marker-start="url(#01-deployment-normal-s)"/>
+<text x="255" y="108" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">HTTP · WS</text>
+<polyline points="220,215 255,215 255,155 290,155" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)" marker-start="url(#01-deployment-normal-s)"/>
+<text x="255" y="238" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">STOP</text>
+<polyline points="450,105 545,105" fill="none" stroke="#E06A00" stroke-width="1.4" marker-end="url(#01-deployment-acc)" marker-start="url(#01-deployment-acc-s)"/>
+<text x="497" y="98" font-size="11" text-anchor="middle" font-weight="normal" fill="#E06A00" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">:8080</text>
+<polyline points="370,170 370,260" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)" marker-start="url(#01-deployment-normal-s)"/>
+<text x="378" y="219" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">NTRIP · tiles</text>
+<polyline points="645,120 645,160" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)" marker-start="url(#01-deployment-normal-s)"/>
+<text x="653" y="144" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">actions · /fromLL</text>
+<polyline points="760,200 745,200" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)"/>
+<text x="752" y="190" font-size="11" text-anchor="middle" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">topics</text>
+<polyline points="645,240 645,350" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)"/>
+<text x="653" y="330" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">/cmd_vel → bunker_base → CAN</text>
+<polyline points="857,350 857,240" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#01-deployment-normal)"/>
+<text x="865" y="330" font-size="11" text-anchor="start" font-weight="normal" fill="currentColor" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">USB · Ethernet</text>
+<polyline points="450,385 545,385" fill="none" stroke="#D4372A" stroke-width="1.4" marker-end="url(#01-deployment-stop)"/>
+<text x="497" y="378" font-size="11" text-anchor="middle" font-weight="normal" fill="#D4372A" style="paint-order:stroke;stroke:var(--bg,#fff);stroke-width:4px;stroke-linejoin:round">direct</text>
+</svg>

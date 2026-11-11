@@ -1,0 +1,41 @@
+# jo_operator parameters. Every key is optional; the code defaults are shown.
+jo_operator:
+  ros__parameters:
+    host: "0.0.0.0"
+    port: 8080
+    mission_dir: "/home/ros/src/jo_navigation/missions"   # the bind-mounted jo_navigation folder
+
+    # Topics and interfaces (jo_navigation GPS stack)
+    map_frame: "map"
+    odom_topic: "/odometry/global"        # map-frame EKF (localization_gps.launch.py)
+    gnss_topic: "/gnss"                   # Xsens NavSatFix
+    bunker_status_topic: "/bunker_status" # bunker_msgs/BunkerStatus
+    camera_topic: "/back_camera/camera/color/image_raw/compressed"
+    cmd_vel_topic: "/cmd_vel"             # used only to send zero velocity on STOP
+    speed_limit_topic: "/speed_limit"     # read by the Nav2 controller_server
+    fromll_service: "/fromLL"
+    # Behaviour trees sent with every goal. "package" = the no-recovery BTs shipped with
+    # jo_operator (recommended on roads); "" = the bt_navigator default (has Spin/BackUp recoveries);
+    # anything else = an absolute path to an XML file.
+    through_poses_bt: "package"
+    to_pose_bt: "package"
+
+    # Safety and watchdog
+    comm_timeout: 2.0          # s without a heartbeat from the tablet while moving -> SAFE_STOP
+    takeover_timeout: 5.0
+    odom_timeout: 1.0
+    gnss_timeout: 2.0
+    min_gnss_status: 0         # 0 = any fix. Set 2 to require RTK/GBAS, if the Xsens reports it that way.
+    require_bunker: true
+    bunker_timeout: 2.0
+    battery_low_v: 46.0        # Bunker Pro 48 V pack. Tune this on the real battery!
+    max_cross_track: 1.5       # m from the corridor -> SAFE_STOP
+
+    # Motion
+    work_speed: 0.5            # m/s cap while advancing (published on /speed_limit)
+    approach_speed: 0.3        # m/s cap while entering or leaving the road
+    advance_steps: [5.0, 10.0, 20.0]
+    max_advance: 30.0
+    slice_spacing: 2.0         # m between the poses sent to NavigateThroughPoses
+    on_corridor_tolerance: 1.0
+    end_tolerance: 0.5
