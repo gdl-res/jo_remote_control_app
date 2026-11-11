@@ -19,6 +19,15 @@ with a **STOP** button that is always visible.
                                                   └──────────────────────────────────────────────┘
 ```
 
+## Architecture video (2 min)
+
+[![Architecture video: click to play](docs/video/poster.jpg)](docs/video/jo_operator_architecture.mp4)
+
+A 2-minute tour of the mission, the app, the deployment, the ROS interfaces, one advance along the corridor, the state machine
+and the safety stops. Click the image to play it (`docs/video/jo_operator_architecture.mp4`). It is generated from code by
+`docs/video/make_video.py` (frames) and `docs/video/make_audio.py` (soundtrack); the full write-up is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Screenshots (phone, 412 px wide, simulator)
 
 | Choose mission | Pre-checks | Entering the worksite |
