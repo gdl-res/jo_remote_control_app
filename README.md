@@ -1,7 +1,7 @@
 # JO Operator: web app for the tail-of-worksite robot (MVP)
 
 This is a simple app for **untrained operators** to run the Bunker Pro "JO" robot as the tail signalling
-vehicle of a mobile road-mowing worksite (see `mission_proposal_4isam_20260714v1 (1).pdf`).
+vehicle of a mobile road-mowing worksite, as described in the 4ISAM mission proposal (not included in this repository).
 The operator uses a phone or tablet browser and gets a few large buttons: **checks → authorize → ADVANCE 5/10/20 m → end**,
 with a **STOP** button that is always visible.
 
