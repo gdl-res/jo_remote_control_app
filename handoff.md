@@ -1,12 +1,13 @@
 # Handoff: JO Operator App (MVP)
 
-*Date: 2026-11-08. Status: code complete and tested against a simulated robot. **Not yet run on the real robot or under ROS.***
+*Date: 2026-11-08, updated 2026-11-11. Status: code complete and tested against a simulated robot. **Not yet run on the real robot or under ROS.***
 
 ## 1. Goal
 
 An app that lets **untrained operators** run the AgileX Bunker Pro "JO" robot as the **tail signalling vehicle** of a mobile
 road-mowing worksite. The robot carries the warning signs, follows a pre-loaded GPS corridor behind the crew and stops safely
-on any anomaly. The source is `mission_proposal_4isam_20260714v1 (1).pdf` (in this folder). Engineers are on site during
+on any anomaly. The source is the 4ISAM mission proposal PDF (`mission_proposal_4isam_20260714v1 (1).pdf`), kept in the local
+folder only: it is git-ignored and is not in the GitHub repository. Engineers are on site during
 operations, so the target is an MVP that works, not a finished product.
 
 Robot software (upstream, not modified on GitHub):
@@ -31,7 +32,13 @@ Robot software (upstream, not modified on GitHub):
 jo_remote_control_app/
 ├── README.md                      architecture, install, operator quick guide, safety table, limitations
 ├── handoff.md                     this file
-├── docs/screenshots/*.png         6 phone screenshots (412 px wide) of the main flow
+├── .gitignore                     Python/pytest caches, ROS build dirs, *.pdf
+├── docs/
+│   ├── ARCHITECTURE.md            full architecture write-up (diagrams from docs/architecture/)
+│   ├── architecture/              make_diagrams.py → SVG diagrams, png/ exports, architecture.html
+│   ├── screenshots/*.png          6 phone screenshots (412 px wide) of the main flow
+│   └── video/                     2-min architecture video (mp4 + poster.jpg) and the scripts that generate it (§10)
+├── sim/                           Gazebo simulation with the real robot interfaces (§9)
 ├── integration/
 │   ├── jo-zotac.patch             changes to the jo-zotac repo (see §5)
 │   └── jo_navigation-speed-cap.patch  OPTIONAL: velocity_smoother max 2.0 → 0.8 m/s (GPS config)
@@ -151,7 +158,29 @@ jo-zotac pins) and `jo_operator` run unchanged. See `sim/README.md`. Status: wri
 Open question found while doing it: navsat_transform appears to assume the robot starts facing north (see sim/README.md,
 "Heading convention").
 
-## 10. Session leftovers
+## 10. Architecture video (added 2026-11-11)
+
+`docs/video/jo_operator_architecture.mp4`: 2 minutes, 1920×1080, 30 fps, ~14 MB, linked from the README through
+`docs/video/poster.jpg`. Scenes: mission, app, deployment, inside jo_operator, ROS interfaces, one advance, state machine
+and safety, simulation and tests, outro. Everything is generated from code, so it can be edited and re-rendered:
+
+```bash
+/usr/bin/python3 docs/video/make_video.py               # frames (pycairo, Fira Sans/Mono, ffmpeg) → *_silent.mp4, ~1 min
+python3 docs/video/make_audio.py                        # synthesized soundtrack (numpy) → soundtrack.wav
+cd docs/video && ffmpeg -i jo_operator_architecture_silent.mp4 -i soundtrack.wav -c:v copy -c:a aac -b:a 192k \
+  -movflags +faststart -shortest jo_operator_architecture.mp4
+/usr/bin/python3 docs/video/make_video.py --still 42 out.png   # one frame, for checking a layout
+```
+
+`make_video.py` needs the system Python because pycairo is installed there; scene text and timings are in its `s_*`
+functions and the `SCENES` list. The phone mockups use the crops in `docs/video/assets/`. The soundtrack was never
+listened to by the author of the script: check it before showing the video.
+
+## 11. Repository and session leftovers
+- The folder is now a git repository, pushed to the **private** GitHub repo `gdl-res/jo_remote_control_app` (branch
+  `main`). The PDF was removed from its history; it stays only in the local folder.
+- The README still mentions the proposal without the file name; `docs/ARCHITECTURE.md` and
+  `docs/architecture/architecture.html` still name the PDF file.
 - The simulator servers used during development (ports 18080 and 18081) have been stopped. No processes are left running.
 - The scratchpad (venv, Playwright Chromium, repo clones, e2e scripts) is temporary and is not needed to continue.
-- Nothing was committed or pushed to the upstream GitHub repos; this folder is not a git repo.
+- Nothing was committed or pushed to the upstream GitHub repos (jo-zotac, jo_navigation).
