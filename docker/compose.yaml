@@ -1,0 +1,25 @@
+# jo_operator as its own container, next to the jo-zotac container on the robot.
+# Usage (from this repository's root):
+#   JO_ZOTAC_DIR=~/jo-zotac docker compose -f docker/compose.yaml up -d --build
+#   docker compose -f docker/compose.yaml logs -f
+# The app is then at http://<robot-ip>:8080
+services:
+  jo-operator:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      network: host
+    image: jo-operator
+    container_name: jo-operator
+    network_mode: host          # same DDS discovery as jo-zotac (also host network)
+    ipc: host
+    restart: unless-stopped     # comes back after a reboot or a crash
+    environment:
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}           # must match the jo-zotac container
+      - CYCLONEDDS_URI=${CYCLONEDDS_URI:-}          # set it if jo-zotac uses a custom CycloneDDS config
+    volumes:
+      # Parameters: edit and restart, no rebuild needed
+      - ../jo_operator/config/operator.yaml:/config/operator.yaml:ro
+      # Mission files from the robot's jo_navigation checkout
+      - ${JO_ZOTAC_DIR:-../../jo-zotac}/jo_navigation/missions:/missions:ro
