@@ -134,6 +134,7 @@ class SimBackend:
             if not self.faults['gps']:
                 lat, lon = self._latlon(x, y)
                 c.update_gnss(2, lat, lon)
+                c.update_gga_quality(4)  # the simulated receiver is always RTK fixed
             if not self.faults['base']:
                 c.update_bunker(44.0 if self.faults['battery'] else round(self.battery, 2), 0)
             c.set_nav_ready(True)

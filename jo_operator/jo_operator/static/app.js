@@ -168,8 +168,13 @@ function render() {
   // Indicators
   const r = s.robot;
   if (r.gnss_age === null || r.gnss_age > 2) setInd('ind-gps', 'bad', 'GPS');
-  else if (r.gnss_status >= 2) setInd('ind-gps', 'ok', 'GPS RTK');
-  else if (r.gnss_status >= 0) setInd('ind-gps', 'warn', 'GPS');
+  else if (s.gps_profile && s.gps_profile.precise) setInd('ind-gps', 'ok', 'GPS RTK');
+  else if (r.gnss_status >= 0) {
+    // no RTK fixed: the robot uses the wider corridor and lower speeds (chosen automatically)
+    const g = s.gps_profile;
+    setInd('ind-gps', 'warn', g ? `GPS ${g.fix === 'RTK float' ? 'FLOAT' : g.fix === 'singolo' ? 'SINGOLO' : ''}`.trim() : 'GPS');
+    $('ind-gps').title = g ? `GPS ${g.fix}: corridoio ±${g.max_cross_track.toFixed(1)} m, velocità ridotta` : 'GPS';
+  }
   else setInd('ind-gps', 'bad', 'GPS');
   if (r.battery_v === null) setInd('ind-bat', '', 'BAT ?');
   else setInd('ind-bat', r.battery_v < r.battery_low_v ? 'bad' : r.battery_v < r.battery_low_v + 2 ? 'warn' : 'ok',

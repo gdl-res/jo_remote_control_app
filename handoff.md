@@ -127,6 +127,12 @@ Changes to the app for the current stack:
 - **Respawn safety**: the active Nav2 goal id is kept in `/tmp/jo_operator_active_goal.json`; at (re)start the app
   cancels it (CancelGoal on the action's cancel service) and sends zero velocity. A respawned app starts IDLE, nobody in
   control, nothing re-sent. If the app dies and does NOT come back, the goal runs to the end of its slice (≤ 30 m).
+- **Automatic GPS profile** (2026-12-14): `/nmea` GGA quality 4 (RTK fixed) → the base tolerances/speeds; anything
+  else → `gps_degraded_*` (corridor ±3.0 m, on-corridor 2.0 m, 0.4/0.3 m/s); back to RTK after `rtk_hold` 5 s, only
+  if within the RTK corridor. Replaces the hand-edited field params file.
+- **Shutdown**: uvicorn owns SIGINT/SIGTERM (rclpy's handler off); the robot stop (cancel goal, zero velocity) runs in
+  the web server's shutdown hook for both signals. Before, Ctrl-C took 3.5 s and ended in a core dump, and SIGTERM
+  skipped the stop.
 - **Field notes**: drive mode approved by Michele (2026-12-14); never run it together with another driving experiment
   (`operator_follow`: two motion owners; its Nav2 also listens to the absolute `/speed_limit` until it is made relative);
   drive tests with `record_all` or `record_compressed` (`/speed_limit` is not in `record_sensors`);

@@ -39,7 +39,7 @@ MISSION = MissionFile('test', [GeoPoint('a', 43, 10), GeoPoint('b', 43, 10.001)]
 @pytest.fixture
 def env():
     clock, act = FakeClock(), FakeActions()
-    c = C.Controller(act, C.Params(), clock=clock)
+    c = C.Controller(act, C.Params(gps_auto_profile=False), clock=clock)  # fixed (RTK) tolerances
     def healthy(x=-5.0, y=3.0):
         c.update_pose(x, y, 0.0)
         c.update_gnss(2, 43.0, 10.0)
@@ -266,3 +266,56 @@ def test_dry_run_cannot_arm():
     ok, msg = c.command('A', 'arm')
     assert not ok and c.state == C.PRECHECK
     assert not c.snapshot('A')['drive_enabled']
+
+
+# ----------------------------------------------------------- automatic GPS profile
+@pytest.fixture
+def env_auto():
+    clock, act = FakeClock(), FakeActions()
+    c = C.Controller(act, C.Params(), clock=clock)
+    def healthy(x=-5.0, y=3.0):
+        c.update_pose(x, y, 0.0)
+        c.update_gnss(2, 43.0, 10.0)
+        c.update_bunker(50.0, 0)
+        c.set_nav_ready(True)
+        c.update_heading_aligned(True)
+        c.heartbeat('A')
+    healthy()
+    return c, act, clock, healthy
+
+
+def test_gps_profile_follows_rtk_fix(env_auto):
+    c, act, clock, healthy = env_auto
+    assert not c.gps_precise                      # no /nmea yet: degraded profile
+    assert c.max_cross_track() == 3.0 and c.p.gps_degraded_work_speed == 0.4
+    c.update_gga_quality(4)
+    c.tick()
+    assert not c.gps_precise                      # RTK must hold for rtk_hold s first
+    clock.t += 6.0
+    healthy()
+    c.update_gga_quality(4)
+    c.tick()
+    assert c.gps_precise and c.max_cross_track() == 1.5
+    c.update_gga_quality(5)                       # RTK float: degraded at once
+    c.tick()
+    assert not c.gps_precise and c.max_cross_track() == 3.0
+
+
+def test_degraded_corridor_tolerance_and_no_stop_when_rtk_returns(env_auto):
+    c, act, clock, healthy = env_auto
+    to_hold(c, act)
+    c.nav_result(act.last_token(), True)
+    assert c.state == C.HOLD
+    healthy(x=10.0, y=2.5)                        # 2.5 m off: fine without RTK (3.0 m)
+    c.tick()
+    assert c.state == C.HOLD
+    for _ in range(3):                            # RTK comes back, but 2.5 m > 1.5 m: stay degraded
+        clock.t += 3.0
+        healthy(x=10.0, y=2.5)
+        c.update_gga_quality(4)
+        c.tick()
+    assert c.state == C.HOLD and not c.gps_precise
+    healthy(x=12.0, y=0.5)
+    c.update_gga_quality(4)
+    c.tick()
+    assert c.gps_precise and c.state == C.HOLD

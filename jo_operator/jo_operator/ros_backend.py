@@ -29,6 +29,11 @@ from sensor_msgs.msg import Image, NavSatFix
 from std_msgs.msg import Bool, String
 
 try:
+    from nmea_msgs.msg import Sentence
+except ImportError:  # without it the app stays on the degraded-GPS profile
+    Sentence = None
+
+try:
     from bunker_msgs.msg import BunkerStatus
 except ImportError:  # the app still runs without the Bunker driver installed
     BunkerStatus = None
@@ -72,6 +77,7 @@ class RosBackend(Node):
         # Heading alignment: navsat (wait_for_datum: true) publishes /odometry/gps only once heading_align
         # has applied the datum, so a live /odometry/gps means "aligned". /heading_alignment/ready marks
         # each new alignment (False while heading_align runs, True when it applies a datum).
+        self.declare_parameter('nmea_topic', '/nmea')   # GGA fix quality -> RTK or degraded GPS profile
         self.declare_parameter('gps_odom_topic', '/odometry/gps')
         self.declare_parameter('gps_odom_timeout', 2.0)
         self.declare_parameter('heading_ready_topic', '/heading_alignment/ready')
@@ -108,6 +114,10 @@ class RosBackend(Node):
         if BunkerStatus is not None:
             self.create_subscription(BunkerStatus, self._param('bunker_status_topic'), self._on_bunker,
                                      10, callback_group=cbg)
+        if Sentence is not None:
+            self.create_subscription(Sentence, self._param('nmea_topic'), self._on_nmea, 50, callback_group=cbg)
+        else:
+            logs.log.warning('nmea_msgs is not installed: GPS quality unknown, degraded-GPS profile only')
         self._gps_odom_t = -math.inf
         self._gps_odom_timeout = float(self._param('gps_odom_timeout'))
         self._align_running = False   # heading_align is driving/measuring (ready: False)
@@ -254,12 +264,17 @@ class RosBackend(Node):
                     self.stop_robot()
 
     def shutdown(self) -> None:
+        if getattr(self, '_shut', False):
+            return
+        self._shut = True
+        logs.event('stopping: navigation cancelled, zero velocity', source='ros')
         try:
             self.cancel_navigation()
             self.cmd_pub.publish(Twist())
+            time.sleep(0.2)  # let the cancel request and the zero velocity go out before the node is destroyed
         finally:
             if self._executor:
-                self._executor.shutdown()
+                self._executor.shutdown(timeout_sec=2.0)
             self.destroy_node()
             if rclpy.ok():
                 rclpy.shutdown()
@@ -268,6 +283,14 @@ class RosBackend(Node):
     def _on_odom(self, msg: Odometry) -> None:
         p = msg.pose.pose
         self.controller.update_pose(p.position.x, p.position.y, _yaw_from_quat(p.orientation))
+
+    def _on_nmea(self, msg) -> None:
+        s = msg.sentence.strip()
+        if not s.startswith('$') or s[3:6] != 'GGA':
+            return
+        fields = s.split('*')[0].split(',')
+        if len(fields) > 6 and fields[6].isdigit():
+            self.controller.update_gga_quality(int(fields[6]))
 
     def _on_gps_odom(self, msg: Odometry) -> None:
         self._gps_odom_t = time.monotonic()
@@ -321,7 +344,7 @@ class RosBackend(Node):
 
     def _publish_status(self, force: bool) -> None:
         snap = self.controller.snapshot()
-        status = {k: snap[k] for k in ('state', 'stop_reason', 'alarms', 'speed_limit', 'drive_enabled')}
+        status = {k: snap[k] for k in ('state', 'stop_reason', 'alarms', 'speed_limit', 'drive_enabled', 'gps_profile')}
         status['mission'] = snap['mission'] and {k: snap['mission'][k] for k in ('name', 'length')}
         status['progress'] = snap['progress']
         status['checks'] = {c['id']: c['ok'] for c in snap['checks']}

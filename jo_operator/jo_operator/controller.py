@@ -98,6 +98,16 @@ class Params:
     require_heading_alignment: bool = True
     # False = dry run (the backend's goals and velocity commands are not wired to the robot): nothing moves.
     drive_enabled: bool = True
+    # GPS profile chosen automatically from the receiver's fix quality (NMEA GGA: 4 = RTK fixed). The values above
+    # (max_cross_track, on_corridor_tolerance, work_speed, approach_speed) apply with RTK fixed; without it (float,
+    # single, DGPS, or no /nmea) the gps_degraded_* values apply. Back to RTK only after rtk_hold s of RTK fixed and
+    # only if the robot is within the RTK corridor tolerance (no SAFE_STOP just because the GPS got better).
+    gps_auto_profile: bool = True
+    gps_degraded_max_cross_track: float = 3.0
+    gps_degraded_on_corridor_tolerance: float = 2.0
+    gps_degraded_work_speed: float = 0.4
+    gps_degraded_approach_speed: float = 0.3
+    rtk_hold: float = 5.0
 
 
 class Controller:
@@ -130,6 +140,10 @@ class Controller:
         self.bunker = {'voltage': None, 'error_code': None}
         self.bunker_t = -math.inf
         self.nav_ready = False
+        self.gga_quality: Optional[int] = None  # NMEA GGA fix quality: 0 invalid, 1 single, 2 DGPS, 4 RTK, 5 float
+        self.gga_t = -math.inf
+        self.rtk_since: Optional[float] = None
+        self.gps_precise = not self.p.gps_auto_profile  # True = RTK profile (the base values)
         self.heading_aligned: Optional[bool] = None  # None = never heard from the heading alignment
         self.align_epoch = 0        # +1 every time a new alignment is applied (a new map orientation)
         self.mission_epoch = 0      # align_epoch when the mission was converted to the map frame
@@ -150,6 +164,43 @@ class Controller:
         with self.lock:
             self.gnss = {'status': status, 'lat': lat, 'lon': lon}
             self.gnss_t = self.clock()
+
+    def update_gga_quality(self, quality: int) -> None:
+        with self.lock:
+            self.gga_quality = int(quality)
+            self.gga_t = self.clock()
+
+    def _update_gps_profile(self) -> None:
+        if not self.p.gps_auto_profile:
+            return
+        now = self.clock()
+        rtk = self.gga_quality == 4 and now - self.gga_t < 3.0
+        if not rtk:
+            self.rtk_since = None
+            if self.gps_precise:
+                self.gps_precise = False
+                self._log(f'GPS senza RTK fisso: corridoio ±{self.p.gps_degraded_max_cross_track:.1f} m, '
+                          f'velocità {self.p.gps_degraded_work_speed:.1f} m/s')
+            return
+        if self.rtk_since is None:
+            self.rtk_since = now
+        if (not self.gps_precise and now - self.rtk_since >= self.p.rtk_hold
+                and (not self.on_site or self.cross_track <= self.p.max_cross_track)):
+            self.gps_precise = True
+            self._log(f'GPS RTK fisso: corridoio ±{self.p.max_cross_track:.1f} m, '
+                      f'velocità {self.p.work_speed:.1f} m/s')
+
+    def max_cross_track(self) -> float:
+        return self.p.max_cross_track if self.gps_precise else self.p.gps_degraded_max_cross_track
+
+    def on_corridor_tolerance(self) -> float:
+        return self.p.on_corridor_tolerance if self.gps_precise else self.p.gps_degraded_on_corridor_tolerance
+
+    def gps_label(self) -> str:
+        if self.gga_quality is None or self.clock() - self.gga_t >= 3.0:
+            return 'sconosciuto'
+        return {0: 'nessun fix', 1: 'singolo', 2: 'DGPS', 4: 'RTK fisso', 5: 'RTK float'}.get(
+            self.gga_quality, str(self.gga_quality))
 
     def update_bunker(self, voltage: float, error_code: int) -> None:
         with self.lock:
@@ -314,7 +365,7 @@ class Controller:
         anomalies = self._anomalies()
         if anomalies:
             return False, 'Impossibile partire: ' + '; '.join(m for _, m in anomalies)
-        if self.cross_track <= self.p.on_corridor_tolerance and self.s < self.corridor.length - self.p.end_tolerance:
+        if self.cross_track <= self.on_corridor_tolerance() and self.s < self.corridor.length - self.p.end_tolerance:
             self.on_site = True
             self._set_state(HOLD, f'Robot già sul percorso ({self.s:.0f} m): in posizione')
             return True, 'Robot già sul percorso'
@@ -378,6 +429,7 @@ class Controller:
     def tick(self) -> None:
         """Call this periodically (about 10 Hz). It runs the watchdog and anomaly checks."""
         with self.lock:
+            self._update_gps_profile()
             if self.state in MOTION_STATES:
                 anomalies = self._anomalies()
                 if anomalies:
@@ -416,7 +468,7 @@ class Controller:
             out.append(('nav', 'modalità prova: il robot non è collegato alla navigazione'))
         elif not self.nav_ready:
             out.append(('nav', 'navigazione non disponibile'))
-        if self.on_site and self.state in (HOLD, ADVANCING) and self.cross_track > self.p.max_cross_track:
+        if self.on_site and self.state in (HOLD, ADVANCING) and self.cross_track > self.max_cross_track():
             out.append(('corridor', f'robot fuori dal percorso ({self.cross_track:.1f} m)'))
         return out
 
@@ -466,7 +518,9 @@ class Controller:
 
     def speed_limit(self) -> float:
         with self.lock:
-            return self.p.approach_speed if self.state in (GOING_TO_START, GOING_TO_EXIT) else self.p.work_speed
+            if self.state in (GOING_TO_START, GOING_TO_EXIT):
+                return self.p.approach_speed if self.gps_precise else self.p.gps_degraded_approach_speed
+            return self.p.work_speed if self.gps_precise else self.p.gps_degraded_work_speed
 
     # ---------------------------------------------------------------- snapshot
     def snapshot(self, client_id: Optional[str] = None) -> dict:
@@ -486,6 +540,8 @@ class Controller:
                 'advance_steps': self.p.advance_steps,
                 'speed_limit': self.speed_limit(),
                 'drive_enabled': self.p.drive_enabled,
+                'gps_profile': {'precise': self.gps_precise, 'fix': self.gps_label(),
+                                'max_cross_track': self.max_cross_track()},
                 'mission': None if not c else {
                     'name': self.mission.name,
                     'description': self.mission.description,

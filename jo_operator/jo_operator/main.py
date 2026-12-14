@@ -31,7 +31,11 @@ def main(argv=None):
         host, port = a.host, a.port
     else:
         import rclpy
-        rclpy.init(args=[sys.argv[0]] + list(argv))
+        from rclpy.signals import SignalHandlerOptions
+        # uvicorn owns SIGINT/SIGTERM: it stops the web server, then backend.shutdown() below stops the robot and
+        # shuts ROS down in order. With rclpy's own handler too, ROS was torn down under the running app (3.5 s to
+        # exit, then "terminate called without an active exception" and a core dump).
+        rclpy.init(args=[sys.argv[0]] + list(argv), signal_handler_options=SignalHandlerOptions.NO)
         from .ros_backend import RosBackend
         backend = RosBackend()
         backend.declare_parameter('host', '0.0.0.0')
@@ -40,15 +44,23 @@ def main(argv=None):
         port = int(backend.get_parameter('port').value)
 
     backend.start()
+    app = create_app(backend)
+
+    # Runs inside uvicorn's graceful shutdown, for SIGINT and SIGTERM alike (uvicorn re-raises the signal after its
+    # shutdown, so after a SIGTERM the `finally` below never runs): cancel the goal, zero velocity, ROS down.
+    @app.on_event('shutdown')
+    def _stop_backend():
+        logs.event('shutting down')
+        backend.shutdown()
+
     try:
-        uvicorn.run(create_app(backend), host=host, port=port, log_level='warning')
+        uvicorn.run(app, host=host, port=port, log_level='warning')
     except BaseException as e:
         if not isinstance(e, KeyboardInterrupt):
             logs.log.critical(f'web server stopped: {e!r}', exc_info=not isinstance(e, SystemExit))
         raise
     finally:
-        logs.event('shutting down')
-        backend.shutdown()
+        backend.shutdown()  # no-op if the shutdown handler already ran
 
 
 if __name__ == '__main__':

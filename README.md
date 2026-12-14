@@ -109,6 +109,11 @@ heading_align                                    # before loading a mission (the
   failures, server errors with tracebacks (HTTP handlers, ROS callbacks, any thread, uvicorn) and **browser errors**
   (JS errors, failed requests, lost/restored connection; buffered on the tablet while offline). Warnings and errors also
   go to `/rosout`. `grep '"level": "ERROR"' jo_operator.log`, or `jq -c . jo_operator.log`.
+- **GPS quality is handled automatically**: the app reads the receiver's fix quality (NMEA GGA on `/nmea`). With RTK
+  fixed it uses `max_cross_track` 1.5 m, `on_corridor_tolerance` 1.0 m, 0.5/0.3 m/s; without it (float, single, no
+  NTRIP) `gps_degraded_*`: 3.0 m, 2.0 m, 0.4/0.3 m/s. It switches to degraded at once; back to RTK only after 5 s of RTK
+  fixed and only if the robot is within 1.5 m of the corridor. The header shows GPS RTK (green) or GPS FLOAT/SINGOLO
+  (yellow, the tolerance in its tooltip). No parameter file to edit for poor GPS.
 - **Crash or respawn mid-motion**: the app keeps the id of the Nav2 goal in progress in `/tmp/jo_operator_active_goal.json`;
   the respawned app cancels that goal first, comes back IDLE with no device in control, and never re-sends a goal.
 - **It must run in the jo-zotac container**: Nav2 goals carry the *path* of the app's behaviour-tree XML, which
