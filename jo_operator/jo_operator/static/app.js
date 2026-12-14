@@ -14,16 +14,76 @@ try {
 
 let snap = null;
 let ws = null;
+
+// ------------------------------------------------------------------ error log
+// Errors seen here go to the robot's log (POST /api/client_log -> jo_operator.log). While the robot can't be
+// reached they wait in localStorage (max 50) and are sent at the next connection, with their original time.
+const LOG_KEY = 'jo_pending_logs';
+let logBusy = false;
+function pendingLogs() {
+  try { return JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch (e) { return []; }
+}
+function savePendingLogs(list) {
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(list.slice(-50))); } catch (e) { /* storage full or off */ }
+}
+function logError(kind, message, extra = {}, level = 'error') {
+  const entry = {
+    client_id: clientId, level, kind, message: String(message).slice(0, 2000),
+    stack: String(extra.stack || '').slice(0, 4000), url: location.href,
+    t: new Date().toISOString(), state: snap ? snap.state : '',
+  };
+  savePendingLogs(pendingLogs().concat([entry]));
+  flushLogs();
+}
+async function flushLogs() {
+  if (logBusy) return;
+  logBusy = true;
+  try {
+    let list = pendingLogs();
+    while (list.length) {
+      const r = await fetch('/api/client_log', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(list[0]), keepalive: true,
+      });
+      if (!r.ok && r.status !== 429) break;
+      list = pendingLogs().slice(1);   // re-read: logError may have added entries meanwhile
+      savePendingLogs(list);
+    }
+  } catch (e) { /* offline: kept for the next connection */ }
+  logBusy = false;
+}
+window.addEventListener('error', (ev) => {
+  logError('js_error', `${ev.message} (${ev.filename}:${ev.lineno}:${ev.colno})`, { stack: ev.error && ev.error.stack });
+});
+window.addEventListener('unhandledrejection', (ev) => {
+  const r = ev.reason || {};
+  logError('promise', r.message || String(r), { stack: r.stack });
+});
 let panelKey = '';
+let lostAt = 0;
 let missions = [];
 
 // ------------------------------------------------------------------ network
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}/ws?client_id=${encodeURIComponent(clientId)}`);
-  ws.onopen = () => { $('offline').classList.add('hidden'); setInd('ind-link', 'ok'); };
-  ws.onmessage = (ev) => { snap = JSON.parse(ev.data); render(); };
-  ws.onclose = () => {
+  const opened = Date.now();
+  ws.onopen = () => {
+    $('offline').classList.add('hidden'); setInd('ind-link', 'ok');
+    if (lostAt) {
+      logError('ws', `connection to the robot restored after ${((Date.now() - lostAt) / 1000).toFixed(1)} s`, {}, 'warning');
+      lostAt = 0;
+    }
+    flushLogs();
+  };
+  ws.onmessage = (ev) => {
+    try { snap = JSON.parse(ev.data); render(); } catch (e) { logError('render', e.message, { stack: e.stack }); }
+  };
+  ws.onclose = (ev) => {
+    if (!lostAt && snap) {
+      lostAt = Date.now();
+      logError('ws', `connection to the robot lost (code ${ev.code}, after ${((lostAt - opened) / 1000).toFixed(0)} s)`,
+        {}, 'warning');
+    }
     setInd('ind-link', 'bad');
     if (snap) $('offline').classList.remove('hidden');
     setTimeout(connect, 1000);
@@ -39,12 +99,14 @@ async function send(cmd, args = {}, confirmText = null) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ client_id: clientId, cmd, args }),
     });
+    if (r.status >= 500) logError('http', `/api/command ${cmd}: HTTP ${r.status}`);
     const j = await r.json();
     if (!j.ok) toast(j.message || 'Comando rifiutato', true);
     else if (j.message && cmd !== 'set_check') toast(j.message);
     return j.ok;
   } catch (e) {
     toast('Errore di comunicazione con il robot', true);
+    logError('http', `/api/command ${cmd} failed: ${e.message}`, { stack: e.stack });
     return false;
   }
 }
@@ -53,7 +115,7 @@ async function loadMissions() {
   try {
     const r = await fetch('/api/missions');
     missions = (await r.json()).missions || [];
-  } catch (e) { missions = []; }
+  } catch (e) { missions = []; logError('http', `/api/missions failed: ${e.message}`, {}, 'warning'); }
   panelKey = '';
   render();
 }
@@ -138,6 +200,7 @@ function render() {
   $('events').innerHTML = s.events.map((e) => `<li>${esc(e.t)} - ${esc(e.msg)}</li>`).join('');
   $('camera-box').classList.toggle('hidden', !s.camera);
   $('sim-box').classList.toggle('hidden', !s.sim);
+  $('ind-dry').classList.toggle('hidden', s.drive_enabled !== false);
 }
 
 function renderPanel(s) {

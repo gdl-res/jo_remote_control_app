@@ -57,7 +57,7 @@ and the safety stops. Click the image to play it (`docs/video/jo_operator_archit
 ## Repository layout
 
 ```
-jo_operator/                 ROS 2 ament_python package (copy it into the jo-zotac repo root)
+jo_operator/                 ROS 2 ament_python package (built on the robot as the jo-zotac experiment `jo_operator`)
   jo_operator/controller.py  state machine and safety checks (pure Python, unit-tested)
   jo_operator/mission.py     mission YAML and corridor geometry (projection, slicing)
   jo_operator/ros_backend.py rclpy node: Nav2 actions, /fromLL, topics
@@ -68,28 +68,52 @@ jo_operator/                 ROS 2 ament_python package (copy it into the jo-zot
   config/operator.yaml       all parameters (topics, speeds, timeouts, battery threshold)
   missions/demo_strada.yaml  synthetic demo mission (for the simulator)
   test/                      pytest tests
-integration/
-  jo-zotac.patch             compose mount, Dockerfile deps, entrypoint build, operator:=true launch arg,
-                             mission_mode script and alias, systemd auto-start unit
-  jo_navigation-speed-cap.patch  OPTIONAL: velocity_smoother hard cap 2.0 → 0.8 m/s in the GPS config
+sim/                         Gazebo simulation (COLCON_IGNORE: not built by jo-zotac; its container mounts jo_sim_bridge directly)
 ```
 
 ## Install on the robot
 
+jo-zotac (branch `dev`) takes new nodes only as **experiments**: the manifest and the Jo adapter live in jo-zotac,
+`experiments/jo_operator/` (`experiment.yaml`, `launch/jo.launch.py`), and pin a commit of this repository. Nothing else in
+jo-zotac changes. Handbook: jo-zotac `docs/stack/experiments.md`.
+
 ```bash
-cd ~/jo-zotac                                    # the robot's checkout
-cp -r /path/to/jo_remote_control_app/jo_operator .
-git apply /path/to/jo_remote_control_app/integration/jo-zotac.patch
-(cd jo_navigation && git apply /path/to/jo_remote_control_app/integration/jo_navigation-speed-cap.patch)  # optional
-docker compose build                             # only adds a small apt layer at the end
-docker compose up -d
-docker compose exec jo-zotac bash -ic mission_mode   # or: install the service below
+# on the robot, in the jo-zotac checkout (this repository is private: clone it by hand at the pinned ref)
+git clone https://github.com/gdl-res/jo_remote_control_app.git experiments/jo_operator/src
+git -C experiments/jo_operator/src checkout <source.ref of experiments/jo_operator/experiment.yaml>
+docker compose build                             # once: installs the manifest's apt (fastapi, uvicorn, websockets)
+JO_EXPERIMENTS=jo_operator docker compose up -d  # or JO_EXPERIMENTS=jo_operator in .env
+docker compose exec jo-zotac bash
+jo_exp list                                      # jo_operator: built
+full_gps_navigation bunker:=true experiment:=jo_operator                         # DRY RUN: the robot never moves
+full_gps_navigation bunker:=true experiment:=jo_operator jo_operator_drive:=true  # drives through the core Nav2
+heading_align                                    # before loading a mission (the app refuses missions until then)
 ```
+
+- **Dry run (default)**: the app's Nav2 goals, `/cmd_vel` and `/speed_limit` go under `/jo_operator/`, where nothing listens,
+  and arming is refused (a yellow **PROVA** badge in the header). Use it to check the UI, missions and pre-checks.
+- **`jo_operator_drive:=true`** sends the goals to the core GPS Nav2. Enabling it is the maintainer's decision (jo-zotac
+  AGENTS.md rule 10).
+- **Heading alignment**: missions are converted to the map with `/fromLL`, which is only meaningful after `heading_align`
+  has set navsat's datum. The app waits for `/odometry/gps` (published only after the datum). A new `heading_align` rotates
+  the map: a loaded mission then needs reloading (the app stops and says so).
+- Other overrides: `jo_operator_host:=<ip>` (default every interface), `jo_operator_port:=`, `jo_operator_params:=<file>`,
+  `jo_operator_camera_topic:=` (`''` = no camera).
+- Recorded: `/jo_operator/status` (JSON state, 1 Hz and on change) plus the topics above, by every `record_*` profile.
+  In drive mode `/speed_limit` is in `record_all` and `record_compressed` but **not** in `record_sensors`: record drive
+  tests with one of the first two.
+- **Log** (`jo_operator_log_dir:=`, default `/home/ros/bags/jo_operator_logs`, i.e. `bags/jo_operator_logs/` on the host):
+  `jo_operator.log`, JSON lines, 5 MB × 10. Holds controller events and commands, SAFE_STOP reasons with the pose, Nav2
+  failures, server errors with tracebacks (HTTP handlers, ROS callbacks, any thread, uvicorn) and **browser errors**
+  (JS errors, failed requests, lost/restored connection; buffered on the tablet while offline). Warnings and errors also
+  go to `/rosout`. `grep '"level": "ERROR"' jo_operator.log`, or `jq -c . jo_operator.log`.
+- **Crash or respawn mid-motion**: the app keeps the id of the Nav2 goal in progress in `/tmp/jo_operator_active_goal.json`;
+  the respawned app cancels that goal first, comes back IDLE with no device in control, and never re-sends a goal.
+- **It must run in the jo-zotac container**: Nav2 goals carry the *path* of the app's behaviour-tree XML, which
+  `bt_navigator` reads from its own filesystem.
 
 Then open **`http://<robot-ip>:8080`** on the tablet. Give the Zotac a fixed DHCP lease on the 4G router, stick a QR code with
 that URL on the robot, and on the tablet choose *Add to Home screen*.
-
-Auto-start at boot (optional): `sudo bash host/install_mission_service.sh` → `journalctl -u jo-mission -f`.
 
 Put real mission files in `jo_navigation/missions/` (record them with the Emlid and `csv_to_mission.py`). The format is unchanged, with
 two optional keys:

@@ -4,6 +4,7 @@
   GET  /api/missions      list of mission names
   POST /api/command       {"client_id", "cmd", "args"} -> {"ok", "message"}
   GET  /api/camera.jpg    latest rear-camera frame (404 when there is none)
+  POST /api/client_log    {"client_id", "level", "message", ...} errors seen by the browser -> the app's log
   WS   /ws?client_id=..   server sends the status 5 times/s; the client sends {"type":"hb"} heartbeats
 """
 
@@ -11,12 +12,17 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
+import time
+from typing import Optional
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+
+from . import logs
 
 
 def static_dir() -> str:
@@ -36,11 +42,59 @@ class Command(BaseModel):
     args: dict = {}
 
 
+class ClientLog(BaseModel):
+    client_id: str = '?'
+    level: str = 'error'          # error | warning | info
+    message: str = ''
+    kind: str = ''                # js_error, promise, http, ws, ...
+    stack: str = ''
+    url: str = ''
+    t: str = ''                   # the browser's time (entries buffered while offline arrive late)
+    state: str = ''               # the app state the browser was showing
+
+
+CLIENT_LOG_LEVELS = {'error': logging.ERROR, 'warning': logging.WARNING, 'info': logging.INFO}
+CLIENT_LOG_MAX_PER_MIN = 30
+
+
 def create_app(backend) -> FastAPI:
     app = FastAPI(title='JO Operator')
     ctrl = backend.controller
     sdir = static_dir()
     app.mount('/static', StaticFiles(directory=sdir), name='static')
+    client_log_budget: dict = {}  # client_id -> [window start, count]
+
+    @app.middleware('http')
+    async def log_errors(request: Request, call_next):
+        try:
+            response = await call_next(request)
+        except Exception:
+            logs.log.exception(f'{request.method} {request.url.path} failed',
+                               extra={'data': {'source': 'server', 'client': request.client and request.client.host}})
+            return JSONResponse({'ok': False, 'message': 'Errore interno del robot (registrato)'}, status_code=500)
+        if response.status_code >= 500:
+            logs.event(f'{request.method} {request.url.path} -> {response.status_code}', logging.ERROR,
+                       source='server')
+        return response
+
+    @app.post('/api/client_log')
+    def client_log(entry: ClientLog, request: Request):
+        now = time.monotonic()
+        win = client_log_budget.setdefault(entry.client_id[:64], [now, 0])
+        if now - win[0] > 60.0:
+            win[0], win[1] = now, 0
+        win[1] += 1
+        if win[1] > CLIENT_LOG_MAX_PER_MIN:
+            if win[1] == CLIENT_LOG_MAX_PER_MIN + 1:
+                logs.event('client log: rate limit reached, dropping entries for 1 min', logging.WARNING,
+                           source='browser', client=entry.client_id[:64])
+            return {'ok': False}
+        logs.event(entry.message[:2000], CLIENT_LOG_LEVELS.get(entry.level, logging.ERROR), source='browser',
+                   client=entry.client_id[:64], kind=entry.kind[:40], stack=entry.stack[:4000] or None,
+                   url=entry.url[:300] or None, client_time=entry.t[:40] or None, ui_state=entry.state[:40] or None,
+                   ip=request.client.host if request.client else None,
+                   user_agent=request.headers.get('user-agent', '')[:200])
+        return {'ok': True}
 
     @app.get('/')
     def index():
@@ -77,6 +131,9 @@ def create_app(backend) -> FastAPI:
     async def ws(websocket: WebSocket, client_id: str):
         await websocket.accept()
         ctrl.heartbeat(client_id)
+        logs.event('websocket connected', source='server', client=client_id,
+                   ip=websocket.client.host if websocket.client else None)
+        close_reason: Optional[str] = None
 
         async def receiver():
             while True:
@@ -93,13 +150,21 @@ def create_app(backend) -> FastAPI:
             while not recv_task.done():
                 snap = ctrl.snapshot(client_id)
                 snap['sim'] = getattr(backend, 'is_sim', False)
-                snap['camera'] = backend.camera_jpeg() is not None
+                snap['camera'] = backend.camera_available()
                 await websocket.send_text(json.dumps(snap))
                 await asyncio.sleep(0.2)
-        except (WebSocketDisconnect, RuntimeError):
-            pass
+        except (WebSocketDisconnect, RuntimeError) as e:
+            close_reason = type(e).__name__
+        except Exception as e:  # noqa: BLE001 - logged, then the socket is closed like any other failure
+            close_reason = type(e).__name__
+            logs.log.exception('websocket loop failed', extra={'data': {'source': 'server', 'client': client_id}})
         finally:
+            if close_reason is None and recv_task.done() and not recv_task.cancelled():
+                exc = recv_task.exception()  # the receiver ends when the browser goes away
+                close_reason = type(exc).__name__ if exc else 'closed'
             recv_task.cancel()
+            logs.event('websocket closed', source='server', client=client_id, reason=close_reason or 'closed',
+                       had_control=client_id == ctrl.controller_id)
             # Fail-safe: a closed socket counts as lost communication immediately.
             ctrl.disconnect(client_id)
 

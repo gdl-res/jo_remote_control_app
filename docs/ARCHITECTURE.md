@@ -1,6 +1,6 @@
 # JO Operator: architecture
 
-*Version 2026-11-11. Covers `jo_operator/` (the app), `integration/` (robot patches) and `sim/` (Gazebo simulation).*
+*Version 2026-11-11. Covers `jo_operator/` (the app) and `sim/` (Gazebo simulation). **Integration superseded 2026-12-14: jo-zotac experiment, see handoff.md §5.***
 
 **Status:** code complete. Tested with unit tests (22 + 7), end-to-end against the in-process simulator and in a headless
 browser. **Not yet run under ROS 2, in Gazebo or on the robot.**
@@ -30,7 +30,7 @@ operation (needs authorization).
 | Operators are untrained; engineers are on site | Few states, few buttons, Italian UI, every refusal explained in words |
 | The robot works next to live traffic | No autonomous recovery manoeuvres; every failure ends in a stop that a human resolves |
 | Tablets drop Wi-Fi, sleep, run out of battery | All logic runs on the robot; losing the tablet stops the robot |
-| Robot software exists (jo-zotac, jo_navigation) and is maintained by someone else | Reuse it as is: same mission YAML, `/fromLL`, standard Nav2 actions; integration through a patch and a mount |
+| Robot software exists (jo-zotac, jo_navigation) and is maintained by someone else | Reuse it as is: same mission YAML, `/fromLL`, standard Nav2 actions; integration as a jo-zotac experiment (originally a patch and a mount) |
 | MVP, short timeline | Web app (no APK), one Python process, no database |
 
 ## 3. Key decisions
@@ -90,15 +90,11 @@ calls `controller.tick()`. One lock in the controller serializes commands, senso
 | [jo_navigation](https://github.com/mlisi1/jo_navigation) @ `7781883` | `localization_gps.launch.py` (EKF odom + EKF map + navsat_transform + GLIM + visual odometry), `navigation_gps.launch.py` + `nav2_local_gps_voxel.yaml`, mission YAMLs |
 | [bunker_ros2](https://github.com/agilexrobotics/bunker_ros2) (jazzy) | `bunker_base`, `bunker_msgs/BunkerStatus` |
 
-### 5.3 Integration (`integration/jo-zotac.patch`)
+### 5.3 Integration
 
-- `compose.yaml`: mounts `./jo_operator` into the workspace.
-- `Dockerfile`: one late apt layer (`python3-fastapi python3-uvicorn python3-websockets`), so the heavy cached layers stay.
-- `entrypoint.sh`: also builds `jo_operator`, then touches `/tmp/jo_build_done`.
-- `jo_bringup.launch.py`: `operator:=true` argument.
-- `mission_mode` script + alias: waits for the build, launches cameras + GNSS + localization_gps + navigation_gps + Bunker + operator.
-- `host/jo-mission.service`: optional systemd start at boot.
-- Optional `jo_navigation-speed-cap.patch`: velocity smoother cap 2.0 → 0.8 m/s.
+*Superseded on 2026-12-14.* The app now enters jo-zotac as the experiment `jo_operator` (manifest + adapter in jo-zotac
+`experiments/jo_operator/`, dry run by default, `jo_operator_drive:=true` to drive). See handoff.md §5 and README
+"Install on the robot".
 
 ## 6. ROS interfaces
 
@@ -276,7 +272,7 @@ file that mirrors `mission_mode`. Details: [sim/README.md](../sim/README.md).
 ## 17. Roadmap to a closed-road test (≈ 1.5–2 weeks)
 
 1. Run the Gazebo simulation; fix what the first launch shows.
-2. First run on the robot: apply the patch, `mission_mode`.
+2. First run on the robot: the jo-zotac experiment, dry run first (handoff.md §5).
 3. Bench test: STOP, Wi-Fi loss, `/speed_limit` applied, `/bunker_status` received.
 4. Tuning in a closed area: battery threshold, GNSS status, cross-track limit, speeds.
 5. Network: router, fixed lease, QR code with the URL, tablet screen timeout "never".

@@ -1,17 +1,35 @@
 # jo_operator parameters. Every key is optional; the code defaults are shown.
 jo_operator:
   ros__parameters:
-    host: "0.0.0.0"
+    host: "0.0.0.0"            # every interface, the robot's hotspot included: anyone on it can use the app
     port: 8080
     mission_dir: "/home/ros/src/jo_navigation/missions"   # the bind-mounted jo_navigation folder
 
-    # Topics and interfaces (jo_navigation GPS stack)
+    # Topics and interfaces (jo-zotac GPS mode: localization_gps:=true navigation_gps:=true).
+    # In jo-zotac the experiment adapter (experiments/jo_operator/launch/jo.launch.py) overrides the
+    # motion interfaces (actions, cmd_vel, speed_limit) and drive_enabled: dry run unless jo_operator_drive:=true.
     map_frame: "map"
     odom_topic: "/odometry/global"        # map-frame EKF (localization_gps.launch.py)
     gnss_topic: "/gnss"                   # Xsens NavSatFix
     bunker_status_topic: "/bunker_status" # bunker_msgs/BunkerStatus
-    camera_topic: "/back_camera/camera/color/image_raw/compressed"
-    cmd_vel_topic: "/cmd_vel"             # used only to send zero velocity on STOP
+    gps_odom_topic: "/odometry/gps"       # navsat: published only after heading_align set the datum
+    gps_odom_timeout: 2.0
+    heading_ready_topic: "/heading_alignment/ready"  # marks each new alignment (new datum)
+    # Raw colour, subscribed only while a browser shows it; JPEG encoded here (never the driver's
+    # compressed transport, jo-zotac AGENTS.md rule 12). "" = no camera.
+    camera_topic: "/back_camera/camera/color/image_raw"
+    camera_rate: 2.0           # Hz of JPEG frames
+    camera_max_width: 640
+    camera_jpeg_quality: 70
+    status_topic: "/jo_operator/status"   # std_msgs/String JSON, for the bags
+    # JSON-lines log of events and errors (server and browsers): <log_dir>/jo_operator.log, 5 MB x 10 rotated.
+    # "" = /rosout and the launch log only. jo-zotac's adapter sets /home/ros/bags/jo_operator_logs.
+    log_dir: ""
+    # Id of the Nav2 goal in progress: at (re)start the app cancels a goal a crashed run left active
+    active_goal_file: "/tmp/jo_operator_active_goal.json"
+    cmd_vel_topic: "/cmd_vel"             # zero velocity for 1 s after STOP (STOP itself cancels the Nav2 goal)
+    navigate_to_pose_action: "navigate_to_pose"
+    navigate_through_poses_action: "navigate_through_poses"
     speed_limit_topic: "/speed_limit"     # read by the Nav2 controller_server
     fromll_service: "/fromLL"
     # Behaviour trees sent with every goal. "package" = the no-recovery BTs shipped with
@@ -25,6 +43,8 @@ jo_operator:
     takeover_timeout: 5.0
     odom_timeout: 1.0
     gnss_timeout: 2.0
+    require_heading_alignment: true   # missions refused until /odometry/gps is live (heading_align done)
+    drive_enabled: true        # false = dry run: the app refuses to arm (set by the jo-zotac adapter)
     min_gnss_status: 0         # 0 = any fix. Set 2 to require RTK/GBAS, if the Xsens reports it that way.
     require_bunker: true
     bunker_timeout: 2.0

@@ -21,6 +21,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Protocol, Sequence, Tuple
 
+from . import logs
 from .mission import Corridor, MissionFile, Pose2D
 
 IDLE = 'IDLE'
@@ -57,6 +58,7 @@ MANUAL_CHECKS = [
 
 AUTO_CHECK_LABELS = {
     'loc': 'Localizzazione GPS',
+    'heading': 'Direzione della mappa allineata (heading_align)',
     'base': 'Base robot (Bunker) connessa',
     'battery': 'Batteria',
     'nav': 'Sistema di navigazione',
@@ -91,6 +93,11 @@ class Params:
     max_advance: float = 30.0
     slice_spacing: float = 2.0
     end_tolerance: float = 0.5         # m: corridor considered finished
+    # The map's heading is measured once per session by jo-zotac's heading_align (it sets navsat's datum).
+    # Before it, /fromLL and the map-frame poses are rotated by an unknown angle: missions are refused.
+    require_heading_alignment: bool = True
+    # False = dry run (the backend's goals and velocity commands are not wired to the robot): nothing moves.
+    drive_enabled: bool = True
 
 
 class Controller:
@@ -123,6 +130,9 @@ class Controller:
         self.bunker = {'voltage': None, 'error_code': None}
         self.bunker_t = -math.inf
         self.nav_ready = False
+        self.heading_aligned: Optional[bool] = None  # None = never heard from the heading alignment
+        self.align_epoch = 0        # +1 every time a new alignment is applied (a new map orientation)
+        self.mission_epoch = 0      # align_epoch when the mission was converted to the map frame
 
         self.events: deque = deque(maxlen=30)
         self._log('Sistema avviato')
@@ -146,6 +156,27 @@ class Controller:
             self.bunker = {'voltage': voltage, 'error_code': error_code}
             self.bunker_t = self.clock()
 
+    def update_heading_aligned(self, aligned: bool, new_alignment: bool = False) -> None:
+        """Whether the map is GPS-aligned now (`aligned`), and whether a new alignment was just applied
+        (`new_alignment`: a new navsat datum, i.e. the map frame rotated). A mission converted to the map
+        frame before a new alignment no longer matches it (see _anomalies). A short loss of `aligned`
+        (GPS dropout) does not invalidate the mission."""
+        with self.lock:
+            aligned = bool(aligned)
+            if aligned and (new_alignment or self.align_epoch == 0):
+                self.align_epoch += 1
+                self._log('Allineamento della direzione ricevuto')
+            elif aligned != bool(self.heading_aligned) and self.heading_aligned is not None:
+                self._log('Allineamento GPS ' + ('ripristinato' if aligned else 'assente'))
+            self.heading_aligned = aligned
+
+    def heading_problem(self) -> str:
+        """Why missions can't be converted to the map frame now ('' if they can)."""
+        with self.lock:
+            if self.p.require_heading_alignment and not self.heading_aligned:
+                return 'direzione della mappa non allineata: eseguire heading_align sul robot'
+            return ''
+
     def set_nav_ready(self, ready: bool) -> None:
         with self.lock:
             self.nav_ready = ready
@@ -159,6 +190,9 @@ class Controller:
             self.heartbeats.pop(client_id, None)
 
     def nav_result(self, token: int, success: bool, message: str = '') -> None:
+        if not success:
+            logs.event(f'navigation failed: {message}', logs.logging.WARNING, source='nav', token=token,
+                       current_token=self.token, state=self.state)
         with self.lock:
             if token != self.token or self.state not in MOTION_STATES:
                 return
@@ -178,7 +212,13 @@ class Controller:
     # ---------------------------------------------------------------- commands
     def command(self, client_id: str, cmd: str, args: Optional[dict] = None) -> Tuple[bool, str]:
         """Entry point for every UI command. Returns (ok, message)."""
-        args = args or {}
+        ok, msg = self._command(client_id, cmd, args or {})
+        if cmd != 'set_check' or not ok:
+            logs.event(f'command {cmd}: {"ok" if ok else "refused"}', source='controller', client=client_id,
+                       cmd=cmd, args=args, ok=ok, reply=msg, state=self.state)
+        return ok, msg
+
+    def _command(self, client_id: str, cmd: str, args: dict) -> Tuple[bool, str]:
         with self.lock:
             if cmd == 'stop':  # every connected device may press STOP
                 return self._cmd_stop(client_id)
@@ -189,7 +229,11 @@ class Controller:
             handler = getattr(self, f'_cmd_{cmd}', None)
             if handler is None or cmd not in self._allowed():
                 return False, f'Comando non disponibile nello stato attuale ({STATE_LABELS[self.state]})'
-            return handler(**args)
+            try:
+                return handler(**args)
+            except TypeError as e:  # wrong arguments from a client
+                logs.log.warning(f'bad arguments for {cmd}: {e}', extra={'data': {'source': 'controller'}})
+                return False, 'Comando non valido'
 
     def load_mission(self, client_id: str, mission: MissionFile, corridor: Corridor,
                      exit_xy: Sequence[Tuple[float, float]]) -> Tuple[bool, str]:
@@ -199,6 +243,10 @@ class Controller:
                 return False, 'Questo dispositivo non ha il controllo.'
             if 'load_mission' not in self._allowed():
                 return False, 'Impossibile caricare una missione ora.'
+            problem = self.heading_problem()
+            if problem:
+                return False, f'Impossibile caricare la missione: {problem}'
+            self.mission_epoch = self.align_epoch
             self.mission, self.corridor = mission, corridor
             self.exit_latlon = [(p.lat, p.lon) for p in mission.exit]
             self.exit_poses = []
@@ -359,7 +407,14 @@ class Controller:
                 out.append(('base', 'base robot non risponde'))
             elif self.bunker['voltage'] is not None and self.bunker['voltage'] < self.p.battery_low_v:
                 out.append(('battery', f'batteria scarica ({self.bunker["voltage"]:.1f} V)'))
-        if not self.nav_ready:
+        if self.p.require_heading_alignment:
+            if not self.heading_aligned:
+                out.append(('heading', 'direzione della mappa non allineata (heading_align)'))
+            elif self.corridor is not None and self.mission_epoch != self.align_epoch:
+                out.append(('heading', 'allineamento rifatto dopo il caricamento: ricaricare la missione'))
+        if not self.p.drive_enabled:
+            out.append(('nav', 'modalità prova: il robot non è collegato alla navigazione'))
+        elif not self.nav_ready:
             out.append(('nav', 'navigazione non disponibile'))
         if self.on_site and self.state in (HOLD, ADVANCING) and self.cross_track > self.p.max_cross_track:
             out.append(('corridor', f'robot fuori dal percorso ({self.cross_track:.1f} m)'))
@@ -369,7 +424,8 @@ class Controller:
         bad = {k for k, _ in self._anomalies()}
         checks = [{'id': k, 'label': lbl, 'ok': k not in bad, 'auto': True}
                   for k, lbl in AUTO_CHECK_LABELS.items()
-                  if self.p.require_bunker or k not in ('base', 'battery')]
+                  if (self.p.require_bunker or k not in ('base', 'battery'))
+                  and (self.p.require_heading_alignment or k != 'heading')]
         checks += [{'id': k, 'label': lbl, 'ok': self.manual_checks.get(k, False), 'auto': False}
                    for k, lbl in MANUAL_CHECKS]
         return checks
@@ -395,6 +451,9 @@ class Controller:
         self.actions.stop_robot()
         self.target_s = None
         self.stop_reason = reason
+        logs.event('SAFE_STOP', logs.logging.WARNING, source='controller', reason=reason, from_state=self.state,
+                   s=round(self.s, 2), cross_track=None if math.isinf(self.cross_track) else round(self.cross_track, 2),
+                   pose=self.pose)
         self._set_state(SAFE_STOP, f'FERMO: {reason}')
 
     def _set_state(self, state: str, msg: str) -> None:
@@ -403,6 +462,7 @@ class Controller:
 
     def _log(self, msg: str) -> None:
         self.events.appendleft({'t': time.strftime('%H:%M:%S'), 'msg': msg})
+        logs.event(msg, source='controller', state=self.state)
 
     def speed_limit(self) -> float:
         with self.lock:
@@ -425,6 +485,7 @@ class Controller:
                 'alarms': [m for _, m in self._anomalies()] if self.state not in (IDLE, DONE) else [],
                 'advance_steps': self.p.advance_steps,
                 'speed_limit': self.speed_limit(),
+                'drive_enabled': self.p.drive_enabled,
                 'mission': None if not c else {
                     'name': self.mission.name,
                     'description': self.mission.description,
@@ -450,6 +511,7 @@ class Controller:
                     'battery_low_v': self.p.battery_low_v,
                     'bunker_error': self.bunker['error_code'],
                     'heading': None if not self.pose else self.pose[2],
+                    'heading_aligned': self.heading_aligned,
                 },
                 'events': list(self.events)[:10],
             }

@@ -1,6 +1,7 @@
 # Handoff: JO Operator App (MVP)
 
-*Date: 2026-11-08, updated 2026-11-11. Status: code complete and tested against a simulated robot. **Not yet run on the real robot or under ROS.***
+*Date: 2026-11-08, updated 2026-12-14. Status: integrated into jo-zotac `dev` as the experiment `jo_operator` (§5); the ROS
+backend ran under ROS 2 Jazzy against fake inputs (dry run). **Not yet run with the real stack or on the robot.***
 
 ## 1. Goal
 
@@ -39,9 +40,6 @@ jo_remote_control_app/
 │   ├── screenshots/*.png          6 phone screenshots (412 px wide) of the main flow
 │   └── video/                     2-min architecture video (mp4 + poster.jpg) and the scripts that generate it (§10)
 ├── sim/                           Gazebo simulation with the real robot interfaces (§9)
-├── integration/
-│   ├── jo-zotac.patch             changes to the jo-zotac repo (see §5)
-│   └── jo_navigation-speed-cap.patch  OPTIONAL: velocity_smoother max 2.0 → 0.8 m/s (GPS config)
 └── jo_operator/                   ROS 2 ament_python package
     ├── jo_operator/
     │   ├── controller.py          state machine + safety checks (pure Python, no ROS)
@@ -55,7 +53,7 @@ jo_remote_control_app/
     ├── config/operator.yaml       all parameters (topics, speeds, timeouts, battery threshold, BT selection)
     ├── launch/jo_operator.launch.py  respawn=true
     ├── missions/demo_strada.yaml  SYNTHETIC demo corridor near Pisa (simulator only, not a real survey)
-    └── test/                      pytest: test_mission.py, test_controller.py (22 tests)
+    └── test/                      pytest: test_mission.py, test_controller.py (27 tests, incl. test_logging.py)
 ```
 
 ### State machine (`controller.py`)
@@ -97,25 +95,50 @@ or with **Abort** (→ DONE, robot driven manually).
 | UI in headless Chromium (Playwright) | ✅ no console errors; 6 screenshots; narrow-phone layout fixed (Advance labels, status chips) |
 | Python compile of ros_backend / launch files, XML parse of the BTs | ✅ |
 | **Running under ROS 2 / on the robot** | ❌ **not done**: ROS is not installed on the development machine |
-| `jo_bringup.launch.py` patch | compiles only; never launched |
+| ROS backend under ROS 2 Jazzy (2026-12-14), adapter launch, fake inputs, domain 57 | ✅ publishers = manifest topics; mission refused before `/odometry/gps`, loaded after (via a fake `/fromLL`); arm refused in dry run; camera JPEG 640×360; camera unsubscribed when idle; clean SIGINT exit |
 
-## 5. Integration (jo-zotac.patch)
+## 5. Integration (jo-zotac experiment, 2026-12-14)
 
-Generated against jo-zotac `f20f125`. It includes:
-- `compose.yaml`: mounts `./jo_operator` → `/home/ros/src/jo_operator`
-- `docker/Dockerfile`: a late layer `apt install python3-fastapi python3-uvicorn python3-websockets`, so the rtabmap/GLIM cache is kept
-- `docker/entrypoint.sh`: builds `jo_operator` and touches `/tmp/jo_build_done` when the build finishes
-- `jo_bringup/launch/jo_bringup.launch.py`: `operator:=true` argument (jo_operator is resolved lazily with FindPackageShare)
-- `docker/utils/mission_mode.sh` + `mission_mode` alias: waits for the build, then launches cameras + GNSS + localization_gps +
-  navigation_gps + bunker + operator (no RViz)
-- `host/jo-mission.service` + `host/install_mission_service.sh`: optional systemd auto-start at boot
+jo-zotac `dev` takes new nodes only as experiments (its `AGENTS.md`, handbook `docs/stack/experiments.md`). The old
+`integration/jo-zotac.patch` (against `f20f125`: compose mount, Dockerfile layer, `operator:=true`, `mission_mode`, systemd unit)
+and `jo_navigation-speed-cap.patch` were removed: the first is replaced by the experiment, the second is upstream now (GPS
+Nav2 capped at 1.0 m/s, and the app's `/speed_limit` 0.3/0.5 m/s is honoured by the graceful controller).
 
-Install steps are in README.md, "Install on the robot". The app is at `http://<robot-ip>:8080`.
+In jo-zotac, `experiments/jo_operator/`:
+- `experiment.yaml`: source = this repository at a pinned commit (private: cloned by hand on the robot), package
+  `jo_operator`, topics `/jo_operator/{status,cmd_vel,speed_limit}`, apt `python3-fastapi python3-uvicorn python3-websockets`,
+  DendROS `OPR` `#00B8D9`. `jo_exp check` OK.
+- `launch/jo.launch.py` (the adapter): Jo's topics; **dry run by default** (actions, `/cmd_vel`, `/speed_limit` under
+  `/jo_operator/`, `drive_enabled: false` → the app refuses to arm); `jo_operator_drive:=true` wires them to the core Nav2.
+  Overrides only with the `jo_operator_` prefix (host, port, params, camera_topic).
+
+Changes to the app for the current stack:
+- **Heading alignment**: navsat now waits for a datum from `heading_align` (`wait_for_datum: true`). Missions are refused
+  until `/odometry/gps` is live (published only after the datum); a new alignment (`/heading_alignment/ready` True) makes a
+  loaded mission stale → anomaly "ricaricare la missione". New check "Direzione della mappa allineata".
+- **Camera**: the colour is no longer published compressed by default and the driver must not encode for us (rule 12): the
+  app subscribes to the raw `/back_camera/camera/color/image_raw` best effort, only while a browser shows the camera, and
+  encodes JPEG itself (2 Hz, 640 px).
+- `/jo_operator/status` (std_msgs/String JSON) for the bags; PROVA badge in the UI in dry run.
+- **Log** `jo_operator.log` (`logs.py`): JSON lines, rotated; controller events/commands, SAFE_STOP with pose, Nav2
+  failures, server exceptions (HTTP middleware, ROS callbacks — the executor is restarted and a moving robot is stopped —
+  threads, uvicorn) and browser errors via `POST /api/client_log` (window errors, unhandled rejections, failed requests,
+  lost/restored WebSocket; queued in localStorage while offline; 30/min per client). WARNING+ also to `/rosout`.
+- **Respawn safety**: the active Nav2 goal id is kept in `/tmp/jo_operator_active_goal.json`; at (re)start the app
+  cancels it (CancelGoal on the action's cancel service) and sends zero velocity. A respawned app starts IDLE, nobody in
+  control, nothing re-sent. If the app dies and does NOT come back, the goal runs to the end of its slice (≤ 30 m).
+- **Field notes**: drive tests with `record_all` or `record_compressed` (`/speed_limit` is not in `record_sensors`);
+  the manifest's apt packages need a `docker compose build` on the robot (mobile data).
+- `sim/COLCON_IGNORE` so the experiment build skips jo_sim_bridge (the sim container mounts it directly; jo_sim does not
+  support `experiment:=` yet).
+
+The `docker-operator` branch (standalone `jo-operator` container) was evaluated and not merged: see §11.
 
 ## 6. Next steps (estimate ≈ 1.5–2 working weeks to a closed-road test)
 
-1. **First run on the robot** (1–2 d): apply the patch, `docker compose build`, `mission_mode`. Expect small bugs in
-   `ros_backend.py`: message fields, BT loading in bt_navigator, `/fromLL` timing, QoS.
+1. **First run on the robot** (1–2 d): README "Install on the robot", first in dry run, then (maintainer's decision)
+   `jo_operator_drive:=true`. Still unverified: BT loading in bt_navigator, `bunker_msgs` fields of the mlisi1 fork,
+   `/fromLL` behaviour, the apt packages' versions (fastapi/uvicorn from Ubuntu noble).
 2. **Bench test** (1 d): STOP, Wi-Fi loss → stop within about 2 s, `/speed_limit` actually applied, `/bunker_status` received.
 3. **Tuning in a closed area** (1–2 d), all in `config/operator.yaml`:
    - `battery_low_v` (placeholder **46.0 V**: measure the real pack)
@@ -184,3 +207,18 @@ listened to by the author of the script: check it before showing the video.
 - The simulator servers used during development (ports 18080 and 18081) have been stopped. No processes are left running.
 - The scratchpad (venv, Playwright Chromium, repo clones, e2e scripts) is temporary and is not needed to continue.
 - Nothing was committed or pushed to the upstream GitHub repos (jo-zotac, jo_navigation).
+
+## 11. The `docker-operator` branch (Francesco Iotti, 2026-11-13) — evaluated 2026-12-14, not merged
+
+A standalone `ros:jazzy-ros-base` container next to jo-zotac (host network, CycloneDDS), app copied into the image,
+missions mounted from the jo-zotac checkout. What made sense: keeping jo-zotac's core untouched, mounting
+`jo_navigation/missions`, `restart: unless-stopped`, mounting `operator.yaml`. Why it was not merged:
+- jo-zotac now has a sanctioned way in (experiments: manifest, recording, DendROS, build checks, dry-run rules);
+  sidecar containers are reserved there for experiments whose dependencies conflict with the image, which is not the case.
+- `CYCLONEDDS_URI` empty by default: jo-zotac runs with `docker/utils/cyclonedds.xml` (MaxAutoParticipantIndex 120, raised
+  after a field session ran out of participants); a different config risks discovery problems.
+- **It cannot work**: Nav2 goals carry the path of the app's behaviour-tree XML, and `bt_navigator` (in jo-zotac) reads
+  it from its own filesystem; a path inside another container doesn't exist there, so every goal would be rejected.
+- `bunker_msgs` built from `agilexrobotics/bunker_ros2` jazzy, while the robot uses the `mlisi1/bunker_ros2` fork (dev).
+- It drives the robot by default and nothing records its state or shows its logs in DendROS.
+- Its "Option B" (`integration/jo-zotac.patch`) no longer applies to jo-zotac `dev`.

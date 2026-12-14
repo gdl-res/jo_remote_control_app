@@ -11,6 +11,7 @@ import sys
 
 import uvicorn
 
+from . import logs
 from .server import create_app
 
 
@@ -22,7 +23,9 @@ def main(argv=None):
         ap.add_argument('--missions', default='missions')
         ap.add_argument('--host', default='0.0.0.0')
         ap.add_argument('--port', type=int, default=8080)
+        ap.add_argument('--log-dir', default='', help='folder for jo_operator.log (default: stderr only)')
         a = ap.parse_args(argv)
+        logs.setup(a.log_dir)
         from .sim_backend import SimBackend
         backend = SimBackend(a.missions)
         host, port = a.host, a.port
@@ -39,7 +42,12 @@ def main(argv=None):
     backend.start()
     try:
         uvicorn.run(create_app(backend), host=host, port=port, log_level='warning')
+    except BaseException as e:
+        if not isinstance(e, KeyboardInterrupt):
+            logs.log.critical(f'web server stopped: {e!r}', exc_info=not isinstance(e, SystemExit))
+        raise
     finally:
+        logs.event('shutting down')
         backend.shutdown()
 
 

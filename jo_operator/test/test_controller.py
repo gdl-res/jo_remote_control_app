@@ -45,6 +45,7 @@ def env():
         c.update_gnss(2, 43.0, 10.0)
         c.update_bunker(50.0, 0)
         c.set_nav_ready(True)
+        c.update_heading_aligned(True)
         c.heartbeat('A')
     healthy()
     return c, act, clock, healthy
@@ -216,3 +217,52 @@ def test_snapshot_serializable(env):
     c, act, clock, healthy = env
     to_hold(c, act)
     json.dumps(c.snapshot('A'))
+
+
+# ----------------------------------------------------------- heading alignment, dry run
+def test_mission_refused_before_heading_alignment():
+    clock, act = FakeClock(), FakeActions()
+    c = C.Controller(act, C.Params(), clock=clock)
+    c.heartbeat('A')
+    assert c.command('A', 'take_control')[0]
+    ok, msg = c.load_mission('A', MISSION, CORRIDOR, [])
+    assert not ok and 'heading_align' in msg
+    c.update_heading_aligned(True)
+    assert c.load_mission('A', MISSION, CORRIDOR, [])[0]
+
+
+def test_new_alignment_after_loading_stops_and_requires_reload(env):
+    c, act, clock, healthy = env
+    to_hold(c, act)
+    assert c.state == C.HOLD
+    c.update_heading_aligned(False)   # GPS dropout: stops, but the mission stays valid
+    c.tick()
+    assert c.state == C.SAFE_STOP
+    c.update_heading_aligned(True)
+    assert c.command('A', 'resume')[0]
+    c.update_heading_aligned(True, new_alignment=True)  # heading_align applied a new datum
+    c.tick()
+    assert c.state == C.SAFE_STOP
+    ok, msg = c.command('A', 'resume')
+    assert not ok and 'ricaricare' in msg
+    assert c.command('A', 'abort')[0]
+    assert c.load_mission('A', MISSION, CORRIDOR, [])[0]
+    assert not [a for a in c._anomalies() if a[0] == 'heading']
+
+
+def test_dry_run_cannot_arm():
+    clock, act = FakeClock(), FakeActions()
+    c = C.Controller(act, C.Params(drive_enabled=False), clock=clock)
+    c.update_pose(-5.0, 3.0, 0.0)
+    c.update_gnss(2, 43.0, 10.0)
+    c.update_bunker(50.0, 0)
+    c.set_nav_ready(True)
+    c.update_heading_aligned(True)
+    c.heartbeat('A')
+    assert c.command('A', 'take_control')[0]
+    assert c.load_mission('A', MISSION, CORRIDOR, [])[0]
+    for k, _ in C.MANUAL_CHECKS:
+        c.command('A', 'set_check', {'id': k, 'value': True})
+    ok, msg = c.command('A', 'arm')
+    assert not ok and c.state == C.PRECHECK
+    assert not c.snapshot('A')['drive_enabled']

@@ -25,6 +25,7 @@ class SimBackend:
                  origin: Tuple[float, float] = (43.68512, 10.48694)):
         self.mission_dir = mission_dir
         self.controller = Controller(self, params)
+        self.controller.update_heading_aligned(True)  # the simulated map is north-aligned
         self.origin = origin
         self.to_map = local_enu(*origin)
         self.x, self.y, self.yaw = 0.0, 0.0, 0.0
@@ -62,6 +63,9 @@ class SimBackend:
                 self.y = sy + 8 * math.cos(syaw) - 5 * math.sin(syaw)
                 self.yaw = syaw
         return self.controller.load_mission(client_id, mf, corridor, exit_xy)
+
+    def camera_available(self) -> bool:
+        return False
 
     def camera_jpeg(self) -> Optional[bytes]:
         return None
