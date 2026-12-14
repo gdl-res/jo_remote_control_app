@@ -127,7 +127,9 @@ Changes to the app for the current stack:
 - **Respawn safety**: the active Nav2 goal id is kept in `/tmp/jo_operator_active_goal.json`; at (re)start the app
   cancels it (CancelGoal on the action's cancel service) and sends zero velocity. A respawned app starts IDLE, nobody in
   control, nothing re-sent. If the app dies and does NOT come back, the goal runs to the end of its slice (≤ 30 m).
-- **Field notes**: drive tests with `record_all` or `record_compressed` (`/speed_limit` is not in `record_sensors`);
+- **Field notes**: drive mode approved by Michele (2026-12-14); never run it together with another driving experiment
+  (`operator_follow`: two motion owners; its Nav2 also listens to the absolute `/speed_limit` until it is made relative);
+  drive tests with `record_all` or `record_compressed` (`/speed_limit` is not in `record_sensors`);
   the manifest's apt packages need a `docker compose build` on the robot (mobile data).
 - `sim/COLCON_IGNORE` so the experiment build skips jo_sim_bridge (the sim container mounts it directly; jo_sim does not
   support `experiment:=` yet).

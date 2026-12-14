@@ -81,7 +81,8 @@ jo-zotac changes. Handbook: jo-zotac `docs/stack/experiments.md`.
 # on the robot, in the jo-zotac checkout (this repository is private: clone it by hand at the pinned ref)
 git clone https://github.com/gdl-res/jo_remote_control_app.git experiments/jo_operator/src
 git -C experiments/jo_operator/src checkout <source.ref of experiments/jo_operator/experiment.yaml>
-docker compose build                             # once: installs the manifest's apt (fastapi, uvicorn, websockets)
+docker compose build                             # once: installs the manifest's apt (fastapi, uvicorn, websockets);
+                                                 # on the robot with its project name: docker compose -p jo-zotac-dev build
 JO_EXPERIMENTS=jo_operator docker compose up -d  # or JO_EXPERIMENTS=jo_operator in .env
 docker compose exec jo-zotac bash
 jo_exp list                                      # jo_operator: built
@@ -92,8 +93,9 @@ heading_align                                    # before loading a mission (the
 
 - **Dry run (default)**: the app's Nav2 goals, `/cmd_vel` and `/speed_limit` go under `/jo_operator/`, where nothing listens,
   and arming is refused (a yellow **PROVA** badge in the header). Use it to check the UI, missions and pre-checks.
-- **`jo_operator_drive:=true`** sends the goals to the core GPS Nav2. Enabling it is the maintainer's decision (jo-zotac
-  AGENTS.md rule 10).
+- **`jo_operator_drive:=true`** sends the goals to the core GPS Nav2 (approved by the maintainer, 2026-12-14, jo-zotac
+  AGENTS.md rule 10). **Never together with another experiment in drive mode** (e.g. `operator_follow`): two motion
+  owners. Also, until `operator_follow`'s Nav2 uses a relative `speed_limit` topic, the app's `/speed_limit` would cap it.
 - **Heading alignment**: missions are converted to the map with `/fromLL`, which is only meaningful after `heading_align`
   has set navsat's datum. The app waits for `/odometry/gps` (published only after the datum). A new `heading_align` rotates
   the map: a loaded mission then needs reloading (the app stops and says so).
